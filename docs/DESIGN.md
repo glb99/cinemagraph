@@ -1044,32 +1044,53 @@ change) with `ACESTEP_URL`/`STABLE_AUDIO_URL` configured but neither container s
 both tabs appeared (previously invisible), each showing its hint banner with the correct
 start command.
 
-### 5.11 Explicit per-satellite lifecycle control from `core` — NOT STARTED
+### 5.11 Explicit per-satellite lifecycle control from `core` — IMPLEMENTED
 
-`clipseg`/`stable-audio`/`sdxl` all now build on `satellite-runtime` (§7's decision log,
-2026-08-31 entries), which gives each one its own `/diagnose`/`/initialize`/`/status`/
-`/cleanup` surface. `core` doesn't use any of it yet -- `_external_service.py` still only
-calls each satellite's `/health` and its own domain route (`/segment`, `/generate`).
+`clipseg`/`stable-audio`/`sdxl` all build on `satellite-runtime` (§7's decision log,
+2026-08-31 entries), giving each one its own `/diagnose`/`/initialize`/`/status`/`/cleanup`
+surface. `core` now uses it:
 
-Planned, not yet built:
+- `server/satellite_ports.py`'s `SatellitePort` (same shape as `generation_ports.py`'s
+  `MusicGenerator`/`ImageGenerator`), with one adapter per satellite in
+  `server/satellite_adapters.py` (`RuntimeSatelliteAdapter` for the three toolkit-based
+  satellites, `AcestepLifecycleAdapter` degrading every method to "not supported" behind
+  `supports_lifecycle = False` -- `acestep` doesn't run the toolkit -- the same way
+  `Lyria3Adapter.remix()` degrades behind `supports_remix`), registered in
+  `server/satellite_registry.py`.
+- `server/routers/satellites.py`: `GET /satellites`, `GET /satellites/{name}/diagnose`,
+  `GET /satellites/{name}/status`, `POST /satellites/{name}/cleanup`, and
+  `POST /satellites/{name}/initialize`, which relays the satellite's own SSE stream
+  byte-for-byte (via a plain `httpx.AsyncClient` streaming call, not
+  `_external_service.call_optional_service`, which buffers a full response and would
+  defeat a multi-minute progress stream).
+- **Admission control**: before initializing a GPU-class satellite (`sdxl`/`stable-audio` --
+  `GPU_CLASS_SATELLITES`; `clipseg` is excluded, it runs on CPU by default and never
+  contends for VRAM), the initialize stream first checks whether the *other* GPU-class
+  satellite reports `ready`/`initializing` and, if so, calls its `/cleanup` and emits an
+  `{"phase": "evicting", ...}` event before starting its own download/load phases. This is
+  what lets `just gpu-image`/`gpu-audio`'s manual container-stop dance retire in favor of a
+  live, user-triggered swap, and is the "admission control" item
+  `docs/experiments/2026-08-21-model-lifecycle-prior-art.md` explicitly left undone pending
+  exactly this kind of revisit.
+- `frontend/src/components/SatelliteInitPanel.tsx` (`useSatelliteLifecycle` hook): one
+  shared component, mounted in the Image and Sound Effects tabs once their satellite's
+  container is reachable (`ConfigHint`/§5.10 still covers "not reachable at all"). Shows
+  the `/diagnose` checks, an Initialize button with a progress bar driven by the SSE
+  stream (via a plain `fetch()` + `ReadableStream` reader -- the generated axios client
+  buffers responses, so it isn't used for this one route, same reasoning `lib/api.ts`'s
+  `jobFileUrl`/`libraryFileUrl` already give for going around it), and a Clean up action
+  once ready. Not lifted into the global job store (`useJobs.tsx`) the way render/generate
+  jobs are, so an initialize in progress does not currently survive navigating away from
+  the tab -- a disclosed simplification, not an oversight; revisit if that turns out to
+  matter for a multi-minute cold download in practice. `clipseg` has no dedicated tab (it's
+  a field inside the Photo tab) and wasn't wired up this pass; `acestep`'s tab keeps the
+  plain `ConfigHint` banner, since it doesn't support the lifecycle contract at all.
 
-- A `SatellitePort` (same shape as `generation_ports.py`'s `MusicGenerator`/
-  `ImageGenerator`) with one adapter per satellite, registered in a
-  `server/satellite_registry.py`, proxying the toolkit's four routes -- `AcestepAdapter`
-  degrades `initialize`/`cleanup`/`diagnose` to "not supported" (it doesn't run the
-  toolkit) the same way `Lyria3Adapter.remix()` already degrades behind `supports_remix`.
-- A `server/routers/satellites.py` exposing `GET /satellites`, `GET /satellites/{name}/diagnose`,
-  `POST /satellites/{name}/initialize` (relaying the SSE stream), `POST /satellites/{name}/cleanup`.
-- **Admission control**, finally: before initializing a GPU-class satellite, evict whichever
-  other one currently holds the card (call its `/cleanup`) as a visible step in the same
-  progress stream the UI is already watching -- this is what would let `just gpu-image`/
-  `gpu-audio`'s manual container-stop dance retire in favor of a live, user-triggered swap,
-  and is the "admission control" item `docs/experiments/2026-08-21-model-lifecycle-prior-art.md`
-  explicitly left undone pending exactly this kind of revisit.
-- A per-satellite "Initial configuration" panel in the web UI (diagnosis → Initialize with a
-  progress bar → ready, plus a persistent Cleanup action), replacing today's plain
-  configured-hint banner (§5.10) for the three satellites that support it; `acestep`'s tab
-  keeps the plain banner.
+Verified: backend via `pytest` (`tests/test_satellite_adapters.py`,
+`tests/test_satellites_router.py` -- 16 new tests, including the eviction sequence and the
+clipseg-is-never-evicted rule) plus `ruff`/`mypy`; frontend via `tsc -b`/`bun run build`/
+`bun run lint`. Not exercised end-to-end against a real GPU/satellite container in this
+environment -- the same disclosed limitation as `satellite-runtime`'s own decision-log entry.
 
 ## 6. Laboratory tooling — what earns its place and what doesn't
 

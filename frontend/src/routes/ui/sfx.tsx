@@ -4,9 +4,11 @@ import { type FormEvent, useState } from "react";
 import { GenerationService } from "@/client";
 import { ConfigHint } from "@/components/ConfigHint";
 import { JobResult } from "@/components/JobResult";
+import { SatelliteInitPanel } from "@/components/SatelliteInitPanel";
 import { Button } from "@/components/ui/button";
 import { Field, InlineField } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useCapabilities } from "@/hooks/useCapabilities";
 import { useJobRunner } from "@/hooks/useJobRunner";
 import { numberField } from "@/lib/form";
 
@@ -16,8 +18,16 @@ export const Route = createFileRoute("/ui/sfx")({
 
 function SoundEffectTab() {
   const runner = useJobRunner();
+  const { data: capabilities } = useCapabilities();
   const [prompt, setPrompt] = useState("");
   const [duration, setDuration] = useState("10");
+
+  // Only one backend for sound effects (no hosted alternative, unlike
+  // image/music) -- reachable is enough to know the container is up and the
+  // panel has something to diagnose against.
+  const stableAudioReachable = !!capabilities?.services?.find(
+    (service) => service.env_var === "STABLE_AUDIO_URL",
+  )?.reachable;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -36,6 +46,9 @@ function SoundEffectTab() {
   return (
     <form className="space-y-4" onSubmit={submit}>
       <ConfigHint tab="/ui/sfx" />
+      {stableAudioReachable ? (
+        <SatelliteInitPanel satellite="stable-audio" label="Stable Audio Open" />
+      ) : null}
 
       <Field label="Prompt">
         <Input

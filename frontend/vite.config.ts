@@ -26,6 +26,7 @@ const apiRoutes = [
   "/projects",
   "/generate",
   "/assemble",
+  "/satellites",
 ];
 
 export default defineConfig({

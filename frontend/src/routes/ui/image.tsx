@@ -5,6 +5,7 @@ import { GenerationService } from "@/client";
 import { ConfigHint } from "@/components/ConfigHint";
 import { EnginePicker } from "@/components/EnginePicker";
 import { JobResult } from "@/components/JobResult";
+import { SatelliteInitPanel } from "@/components/SatelliteInitPanel";
 import { Button } from "@/components/ui/button";
 import { Field, InlineField } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -61,9 +62,18 @@ function ImageTab() {
     });
   };
 
+  // SDXL is the one local (satellite-runtime-based) engine here -- Gemini is
+  // a hosted API with no container, so it has no lifecycle to configure.
+  // Only shown once the container itself is reachable; when it isn't,
+  // ConfigHint above already covers "here's how to start it".
+  const sdxlEngine = IMAGE_ENGINES.find((engine) => engine.id === "sdxl");
+  const sdxlReachable =
+    !!sdxlEngine && engineState(sdxlEngine, capabilities, registered) === "ready";
+
   return (
     <form className="space-y-4" onSubmit={submit}>
       <ConfigHint tab="/ui/image" />
+      {sdxlReachable ? <SatelliteInitPanel satellite="sdxl" label="SDXL" /> : null}
 
       <Field label="Prompt">
         <Input
