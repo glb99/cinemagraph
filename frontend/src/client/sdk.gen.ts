@@ -45,7 +45,7 @@ export class RenderService {
      * its stored file is used directly, no upload/copy needed). Supply at most
      * one of `mask` (a hand-painted mask file, same convention as the CLI's
      * --mask) or `mask_prompt` (e.g. "clouds", "sun" -- segments the photo via
-     * the machine-learning service first and renders with that mask; the job
+     * the clipseg service first and renders with that mask; the job
      * errors with a 503-style message if that service isn't
      * configured/reachable, rather than silently rendering unmasked).
      * `unmasked_effects` opts specific requested effects out of the mask
@@ -271,9 +271,9 @@ export class GenerationService {
     /**
      * Semantic Mask
      *
-     * Proxies to the machine-learning (CLIPSeg) service. Returns a clean 503,
+     * Proxies to the clipseg (CLIPSeg) service. Returns a clean 503,
      * not a 500, whenever that service isn't configured or isn't reachable --
-     * see machine-learning/README.md for the /segment contract this proxies.
+     * see clipseg/README.md for the /segment contract this proxies.
      */
     public static semanticMaskMaskSemanticPost<ThrowOnError extends boolean = true>(options: Options<semanticMaskMaskSemanticPostData, ThrowOnError>) {
         return (options.client ?? client).post<semanticMaskMaskSemanticPostResponses, semanticMaskMaskSemanticPostErrors, ThrowOnError>({
@@ -331,7 +331,7 @@ export class GenerationService {
     /**
      * Generate Sound Effect
      *
-     * Proxies to the sound-effects/ service (Stable Audio Open). Unlike
+     * Proxies to the stable-audio/ service (Stable Audio Open). Unlike
      * ACE-Step, that service answers in one synchronous call -- still run as
      * a background job here since generation takes real time and shouldn't
      * block the HTTP connection.
@@ -353,7 +353,7 @@ export class GenerationService {
      * Generate Image
      *
      * Proxies to a registered ImageGenerator adapter (generation_ports.py) --
-     * `model` picks which one ("sdxl" = local SDXL/image-generation/, "gemini"
+     * `model` picks which one ("sdxl" = local SDXL/sdxl/, "gemini"
      * = Google's hosted API/generation/, when GEMINI_API_KEY is configured).
      * Same background-job shape as /generate/sound-effect either way --
      * generation takes real time and shouldn't hold the HTTP connection open.

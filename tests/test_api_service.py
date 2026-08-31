@@ -390,7 +390,7 @@ async def test_sound_effect_job_downloads_audio_and_registers_in_library(tmp_pat
     await service.run_sound_effect_job(
         job.id,
         output,
-        settings=Settings(sound_effects_url="http://sfx.invalid"),
+        settings=Settings(stable_audio_url="http://sfx.invalid"),
         prompt="gentle wind chimes",
         duration=8.0,
         library_kind="generated",
@@ -543,7 +543,7 @@ async def test_semantic_mask_job_writes_mask_then_renders(tmp_path, test_photo):
     """The chain: segment -> save mask -> render with it. Asserts the mask is
     kept on disk (so a bad result can be diagnosed) and is actually passed
     through to the pipeline rather than silently dropped."""
-    settings = Settings(ml_service_url="http://ml.invalid")
+    settings = Settings(clipseg_url="http://ml.invalid")
 
     async def fake_call(svc, method, path, **kwargs):
         assert path == "/segment"
@@ -590,10 +590,10 @@ async def test_semantic_mask_job_writes_mask_then_renders(tmp_path, test_photo):
 
 @pytest.mark.anyio
 async def test_semantic_mask_job_errors_when_service_absent(tmp_path, test_photo):
-    """No ml_service_url configured: the job must fail cleanly, and must NOT
+    """No clipseg_url configured: the job must fail cleanly, and must NOT
     fall back to rendering unmasked (that would quietly produce something
     other than what was asked for)."""
-    settings = Settings(ml_service_url=None)
+    settings = Settings(clipseg_url=None)
 
     def fail_render(**kwargs):
         raise AssertionError("render must not run when segmentation is unavailable")

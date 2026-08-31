@@ -105,7 +105,7 @@ def test_unconfigured_satellite_is_info_not_a_failure():
 
 
 def test_configured_but_unreachable_satellite_is_a_failure(clean_env, monkeypatch):
-    clean_env.setenv("ML_SERVICE_URL", "http://localhost:9")
+    clean_env.setenv("CLIPSEG_URL", "http://localhost:9")
     monkeypatch.setattr(
         diagnostics, "_http_probe", lambda url: (False, None, "refused")
     )
@@ -115,7 +115,7 @@ def test_configured_but_unreachable_satellite_is_a_failure(clean_env, monkeypatc
 
 
 def test_configured_and_reachable_satellite_is_ok(clean_env, monkeypatch):
-    clean_env.setenv("ML_SERVICE_URL", "http://localhost:8004")
+    clean_env.setenv("CLIPSEG_URL", "http://localhost:8004")
     monkeypatch.setattr(
         diagnostics, "_http_probe", lambda url: (True, 200, '{"device":"cpu"}')
     )
@@ -221,7 +221,7 @@ def test_wedged_satellite_is_distinguished_from_a_dead_one(monkeypatch):
     /health with 503 and a body saying so. Reporting that as plain
     "unreachable" would send someone to restart a container that is already
     restarting itself."""
-    monkeypatch.setenv("ML_SERVICE_URL", "http://localhost:8004")
+    monkeypatch.setenv("CLIPSEG_URL", "http://localhost:8004")
     monkeypatch.setattr(
         diagnostics,
         "_http_probe",
@@ -236,7 +236,7 @@ def test_wedged_satellite_is_distinguished_from_a_dead_one(monkeypatch):
 def test_healthy_satellite_reports_model_state_in_words(monkeypatch):
     """MODEL_TTL unloads an idle model, so "reachable" and "holding the GPU"
     are different states and the difference is worth showing."""
-    monkeypatch.setenv("IMAGE_GENERATION_URL", "http://localhost:8005")
+    monkeypatch.setenv("SDXL_URL", "http://localhost:8005")
     monkeypatch.setattr(
         diagnostics,
         "_http_probe",
@@ -280,7 +280,7 @@ def test_strict_flag_turns_failures_into_a_non_zero_exit(monkeypatch):
 
     from cinemagraph.cli import cli
 
-    monkeypatch.setenv("ML_SERVICE_URL", "http://localhost:8004")
+    monkeypatch.setenv("CLIPSEG_URL", "http://localhost:8004")
     monkeypatch.setattr(diagnostics, "_run", lambda cmd: (False, "boom"))
     monkeypatch.setattr(diagnostics, "_http_probe", lambda url: (False, None, "boom"))
     monkeypatch.setattr(diagnostics, "_port_in_use", lambda port: False)

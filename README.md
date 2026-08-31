@@ -30,17 +30,17 @@ uv run cinemagraph from-photo photo.jpg output.mp4 --effect smoke
 | Video clip → cinemagraph | nothing |
 | Asset library, long-form assembly | nothing |
 | Web UI | `bun run build` once, or Docker |
-| Semantic masking ("animate just the water") | `machine-learning` container |
-| Image generation | `image-generation` container + GPU, or a Gemini API key |
+| Semantic masking ("animate just the water") | `clipseg` container |
+| Image generation | `sdxl` container + GPU, or a Gemini API key |
 | Music | `acestep` container + GPU, or a Gemini API key |
-| Sound effects | `sound-effects` container + GPU |
+| Sound effects | `stable-audio` container + GPU |
 
 Anything unavailable degrades rather than breaks: the API reports it as unavailable, the web UI
 hides or annotates that tab, and every other feature keeps working. Nothing is checked at startup,
 so a missing service can never stop the app from booting.
 
 Copy `.env.example` to `.env` before enabling any of the optional pieces — it documents every
-variable, including the Hugging Face license acceptance that `sound-effects` needs.
+variable, including the Hugging Face license acceptance that `stable-audio` needs.
 
 To see the state of all of it at once:
 
@@ -255,10 +255,10 @@ Four routes proxy to optional external services, all degrading to a clean `503` 
 blocking startup) whenever the service isn't configured or isn't reachable:
 
 - **`POST /mask/semantic`** — semantic masking (`image`, `prompt` form fields) via
-  `machine-learning/`, a small FastAPI wrapper around CLIPSeg (loaded via `transformers`) that
+  `clipseg/`, a small FastAPI wrapper around CLIPSeg (loaded via `transformers`) that
   ships with this repo (own `pyproject.toml`/`Dockerfile`, isolated from the core's
-  dependencies — see that directory's README). Configure with `ML_SERVICE_URL`;
-  `docker compose --profile ml up machine-learning` runs it locally. `POST /render/photo`'s
+  dependencies — see that directory's README). Configure with `CLIPSEG_URL`;
+  `docker compose --profile clipseg up clipseg` runs it locally. `POST /render/photo`'s
   `mask_prompt` field chains this straight into a render:
 
   ```bash
@@ -278,20 +278,20 @@ blocking startup) whenever the service isn't configured or isn't reachable:
   (`"[Instrumental]"`) rather than relying on an empty `lyrics` field, which ACE-Step's real server
   does *not* treat as instrumental on its own.
 - **`POST /generate/sound-effect`** — ambient/SFX generation (`prompt`, `duration` form fields) via
-  `sound-effects/`, a small FastAPI wrapper around Stable Audio Open that ships with this repo (own
+  `stable-audio/`, a small FastAPI wrapper around Stable Audio Open that ships with this repo (own
   `pyproject.toml`/`Dockerfile`, isolated from the core's dependencies — see that directory's README).
-  Configure with `SOUND_EFFECTS_URL`; `docker compose --profile audio up sound-effects` runs it
+  Configure with `STABLE_AUDIO_URL`; `docker compose --profile stable-audio up stable-audio` runs it
   locally. Validated end-to-end against a real GPU — see `docs/experiments/`.
 - **`POST /generate/image`** — image generation (`prompt` form field, plus optional
   `reference_image` upload + `strength` for img2img, plus optional `model`) behind an
   `ImageGenerator` port with two coexisting adapters (`server/generation_ports.py`/
   `generation_adapters.py`/`generation_registry.py`, see `docs/DESIGN.md` sec 3.6):
-  - `model=sdxl` (default) — `image-generation/`, a small FastAPI wrapper around Stable
+  - `model=sdxl` (default) — `sdxl/`, a small FastAPI wrapper around Stable
     Diffusion XL that ships with this repo (own `pyproject.toml`/`Dockerfile`, isolated from the
-    core's dependencies — see that directory's README). Configure with `IMAGE_GENERATION_URL`;
-    `docker compose --profile image up image-generation` runs it locally. img2img is
+    core's dependencies — see that directory's README). Configure with `SDXL_URL`;
+    `docker compose --profile sdxl up sdxl` runs it locally. img2img is
     best-effort on this project's 8GB GPU (a real, accepted VRAM tradeoff — see
-    `image-generation/README.md`).
+    `sdxl/README.md`).
   - `model=gemini` — Google's hosted Gemini image API (`generation/`, a light sibling module,
     `google-genai` via the root `generation` extra — `uv sync --extra server --extra
     generation`). Configure with `GEMINI_API_KEY`. No `strength` equivalent (accepted and
@@ -373,14 +373,16 @@ asset library (`CINEMAGRAPH_LIBRARY_DIR=/data/library`, pointed at a subdirector
 without this, the library defaults to a path inside the container's own throwaway filesystem, so it'd
 survive a `restart` but be silently wiped by `docker compose down` + `up`, defeating the point of a
 *persistent* library). The image only ever includes the `server` extra (opencv/numpy/click/fastapi) —
-never `torch`/`transformers`, which live only in the optional, separately-built `sound-effects`,
-`machine-learning`, and `image-generation` services, plus `acestep` (ACE-Step's own published
-image, not built by this repo):
+never `torch`/`transformers`, which live only in the optional, separately-built `stable-audio`,
+`clipseg`, and `sdxl` services, plus `acestep` (ACE-Step's own published
+image, not built by this repo). Each satellite has its own profile, named after the model it wraps:
 
 ```bash
-docker compose --profile audio up      # core + sound-effects (Stable Audio Open) + acestep (ACE-Step music)
-docker compose --profile ml up         # core + machine-learning (CLIPSeg)
-docker compose --profile image up      # core + image-generation (Stable Diffusion XL)
+docker compose --profile stable-audio up   # core + stable-audio (Stable Audio Open)
+docker compose --profile acestep up        # core + acestep (ACE-Step music)
+docker compose --profile clipseg up        # core + clipseg (CLIPSeg)
+docker compose --profile sdxl up           # core + sdxl (Stable Diffusion XL)
+just up-all                                # every satellite container at once (no model loaded yet)
 ```
 
 **What each one costs you.** These are measured on this project's own hardware, not estimates. The
@@ -388,17 +390,17 @@ weights download on first use and are cached in a named volume afterwards:
 
 | Service | Profile | First-run download | VRAM while loaded |
 |---|---|---|---|
-| `machine-learning` (CLIPSeg) | `ml` | ~577 MB | runs on CPU here |
-| `sound-effects` (Stable Audio Open) | `audio` | ~5.4 GB | GPU strongly preferred |
-| `image-generation` (SDXL) | `image` | ~14 GB | ~147 MiB with `CPU_OFFLOAD=1`, ~7.1 GB without |
-| `acestep` (ACE-Step) | `audio` | ~11 GB | needs ~8 GB |
+| `clipseg` (CLIPSeg) | `clipseg` | ~577 MB | runs on CPU here |
+| `stable-audio` (Stable Audio Open) | `stable-audio` | ~5.4 GB | GPU strongly preferred |
+| `sdxl` (SDXL) | `sdxl` | ~14 GB | ~147 MiB with `CPU_OFFLOAD=1`, ~7.1 GB without |
+| `acestep` (ACE-Step) | `acestep` | ~11 GB | needs ~8 GB |
 
 On a single 8 GB card these are effectively **mutually exclusive**, which is why each unloads its
 model after `MODEL_TTL` seconds idle and they take turns rather than fighting. Running two profiles
 at once on one GPU will work, slowly, as they swap. See each service's README under "Model
 lifecycle", and `docs/experiments/2026-08-21-model-lifecycle-prior-art.md` for why it works this way.
 
-`sound-effects` additionally needs `HF_TOKEN` **and** a license acceptance on the model's Hugging
+`stable-audio` additionally needs `HF_TOKEN` **and** a license acceptance on the model's Hugging
 Face page — see `.env.example`.
 
 `acestep` downloads its own ~11GB of checkpoints into `./data/acestep-checkpoints` on first run,
@@ -455,7 +457,7 @@ against the standalone `docker compose watch` command; `up --watch` uses the ide
 watch mechanism, just with logs attached, so the same crash-avoidance applies -- confirmed separately
 that `up --watch` does attach and stream logs correctly.)
 
-Only covers `core` — `machine-learning`/`sound-effects` carry heavy, slow-to-rebuild dependencies and
+Only covers `core` — `clipseg`/`stable-audio` carry heavy, slow-to-rebuild dependencies and
 are edited far less often; add an equivalent `develop.watch` block there too if that changes.
 
 ## Architecture
@@ -521,9 +523,9 @@ flowchart TB
         Save --> IO
     end
 
-    API -->|"POST /mask/semantic, GET /capabilities<br/>503 if ML_SERVICE_URL unset/unreachable,<br/>checked per-request not at startup"| MLService
+    API -->|"POST /mask/semantic, GET /capabilities<br/>503 if CLIPSEG_URL unset/unreachable,<br/>checked per-request not at startup"| MLService
 
-    subgraph MachineLearning["machine-learning/ -- isolated service"]
+    subgraph MachineLearning["clipseg/ -- isolated service"]
         MLService["CLIPSeg service<br/>torch + transformers<br/>POST /segment: image + prompt to mask"]
     end
 ```
@@ -536,15 +538,15 @@ flowchart LR
         CoreApp["CLI + API<br/>opencv-headless, click,<br/>fastapi, uvicorn<br/>never torch"]
     end
 
-    subgraph MLImage["machine-learning image"]
-        MLApp["CLIPSeg service<br/>torch + transformers<br/>gated behind --profile ml"]
+    subgraph MLImage["clipseg image"]
+        MLApp["CLIPSeg service<br/>torch + transformers<br/>gated behind --profile clipseg"]
     end
 
     DataVol[("./data volume")]
 
     CoreImage -- "port 8000" --> Client(["client / browser"])
     CoreImage --- DataVol
-    CoreImage -.->|"ML_SERVICE_URL<br/>(unset by default)"| MLImage
+    CoreImage -.->|"CLIPSEG_URL<br/>(unset by default)"| MLImage
 ```
 
 Key design decisions this reflects:
@@ -564,8 +566,8 @@ Key design decisions this reflects:
   shapes, not two separate implementations that happen to agree. The unknown-effect check is still
   separate, hand-rolled logic on both sides (it's a one-line membership test, not worth a shared
   function for).
-- **The `machine-learning` service (CLIPSeg) is built and validated**, not just a reserved seam
-  (named to match [Immich](https://github.com/immich-app/immich/tree/main/machine-learning)'s
+- **The `clipseg` service (CLIPSeg) is built and validated**, not just a reserved seam
+  (named after the model it wraps, matching [Immich](https://github.com/immich-app/immich/tree/main/machine-learning)'s
   convention for this same shape of split). The core image never depends on `torch`/`transformers`;
   `server/app.py` checks for the service at request time and degrades to a clean `503` when it's absent,
   so the core tool is never blocked when the optional service isn't running.
@@ -583,9 +585,9 @@ generate with them — carry their own separate terms:
 
 | Model | Used by | Terms to check before you rely on the output |
 |---|---|---|
-| Stable Diffusion XL | `image-generation/` | CreativeML OpenRAIL++-M — a *use-restricted* license, not a permissive one |
-| Stable Audio Open | `sound-effects/` | Stability's own community license, and the HF repo is **gated** |
-| CLIPSeg | `machine-learning/` | its own model-card terms |
+| Stable Diffusion XL | `sdxl/` | CreativeML OpenRAIL++-M — a *use-restricted* license, not a permissive one |
+| Stable Audio Open | `stable-audio/` | Stability's own community license, and the HF repo is **gated** |
+| CLIPSeg | `clipseg/` | its own model-card terms |
 | ACE-Step | `acestep` (third-party image, not built here) | upstream's terms; this repo only ever references the published image |
 | Gemini / Lyria 3 | `generation/` | Google's API terms, if you supply a `GEMINI_API_KEY` |
 

@@ -54,7 +54,7 @@ class OptionalService:
 
 class Settings(BaseSettings):
     """Server-tier settings. Field names map to upper-cased env vars
-    automatically (ml_service_url -> ML_SERVICE_URL), except data_dir, which
+    automatically (clipseg_url -> CLIPSEG_URL), except data_dir, which
     keeps its established CINEMAGRAPH_ prefix via an explicit alias rather
     than being silently renamed.
     """
@@ -86,10 +86,10 @@ class Settings(BaseSettings):
     # pydantic-settings isn't pointed at it, because a value written here
     # applies at the next start, not this one (see env_file.py).
     env_file: Path = Field(_REPO_ROOT / ".env", validation_alias="CINEMAGRAPH_ENV_FILE")
-    ml_service_url: str | None = None
+    clipseg_url: str | None = None
     acestep_url: str | None = None
-    sound_effects_url: str | None = None
-    image_generation_url: str | None = None
+    stable_audio_url: str | None = None
+    sdxl_url: str | None = None
     # Not an OptionalService (no URL/health-check -- it's a hosted API called
     # directly via generation/, not a satellite container). Presence alone
     # gates whether GeminiAdapter gets registered (server/app.py); see
@@ -109,7 +109,7 @@ class Settings(BaseSettings):
     @property
     def semantic_mask_service(self) -> OptionalService:
         return OptionalService(
-            self.ml_service_url, "Semantic masking", "ML_SERVICE_URL"
+            self.clipseg_url, "Semantic masking", "CLIPSEG_URL"
         )
 
     @property
@@ -119,13 +119,13 @@ class Settings(BaseSettings):
     @property
     def sound_effect_service(self) -> OptionalService:
         return OptionalService(
-            self.sound_effects_url, "Sound effect generation", "SOUND_EFFECTS_URL"
+            self.stable_audio_url, "Sound effect generation", "STABLE_AUDIO_URL"
         )
 
     @property
     def image_generation_service(self) -> OptionalService:
         return OptionalService(
-            self.image_generation_url, "Image generation", "IMAGE_GENERATION_URL"
+            self.sdxl_url, "Image generation", "SDXL_URL"
         )
 
 

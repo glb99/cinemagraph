@@ -16,8 +16,8 @@ services:
       # (see server/config.py) -- this just happens to put both under the same
       # host-mounted folder in this one deployment.
       - CINEMAGRAPH_LIBRARY_DIR=/data/library
-      # Uncomment once you're running the machine-learning service (below):
-      # - ML_SERVICE_URL=http://machine-learning:8004
+      # Uncomment once you're running the clipseg service (below):
+      # - CLIPSEG_URL=http://clipseg:8004
       - ACESTEP_URL=http://acestep:8001
       # Alternative: ACE-Step running natively on the host instead of the
       # `acestep` container below (e.g. if you'd rather not duplicate GPU
@@ -25,8 +25,8 @@ services:
       # Desktop's standard route from a container back to the host. Start it
       # with `uv run acestep-api` from an ACE-Step-1.5 checkout first.
       # - ACESTEP_URL=http://host.docker.internal:8001
-      - SOUND_EFFECTS_URL=http://sound-effects:8003
-      - IMAGE_GENERATION_URL=http://image-generation:8005
+      - STABLE_AUDIO_URL=http://stable-audio:8003
+      - SDXL_URL=http://sdxl:8005
       # Hosted, not a satellite container -- unlike every URL above, this is
       # a secret, read from the root .env file via Compose's own ${VAR}
       # substitution (gitignored, never committed). Absent -> GeminiAdapter
@@ -34,14 +34,14 @@ services:
       # offered" degrade every other optional capability already follows.
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
 
-  # machine-learning/ -- CLIPSeg (via transformers), same shape as
-  # sound-effects/ below: built, own pyproject/Dockerfile, `core` still
+  # clipseg/ -- CLIPSeg (via transformers), same shape as
+  # stable-audio/ below: built, own pyproject/Dockerfile, `core` still
   # degrades gracefully (GET /capabilities -> semantic_mask: false, POST
-  # /mask/semantic -> 503) whenever ML_SERVICE_URL is unset. CPU-capable
-  # per its Dockerfile, faster with a GPU. `docker compose --profile ml up`.
-  machine-learning:
-    build: ./machine-learning
-    profiles: ["ml"]
+  # /mask/semantic -> 503) whenever CLIPSEG_URL is unset. CPU-capable
+  # per its Dockerfile, faster with a GPU. `docker compose --profile clipseg up`.
+  clipseg:
+    build: ./clipseg
+    profiles: ["clipseg"]
     # Required, not optional hardening: the busy watchdog recovers a wedged
     # model by killing its own process (see BUSY_TIMEOUT below), and without a
     # restart policy that turns a stuck satellite into a *missing* one. The
@@ -52,7 +52,7 @@ services:
     environment:
       # Seconds idle before the model is unloaded and its memory released;
       # 0 = stay resident forever, PRELOAD=1 = load at startup rather than on
-      # first request. See image-generation below for why these exist at all.
+      # first request. See sdxl below for why these exist at all.
       - MODEL_TTL=${MODEL_TTL:-900}
       # Seconds a single request may run before the service assumes it's
       # wedged and exits. Covers the case MODEL_TTL structurally cannot: a
@@ -61,7 +61,7 @@ services:
       # docs/experiments/2026-08-21-model-lifecycle-prior-art.md.
       - BUSY_TIMEOUT=${BUSY_TIMEOUT:-1200}
     volumes:
-      - ./data/machine-learning-cache:/cache/huggingface
+      - ./data/clipseg-cache:/cache/huggingface
     healthcheck:
       # /health now reports 503 once a request is wedged, rather than a
       # cheerful 200 from an event loop that happens to still be alive.
@@ -79,7 +79,7 @@ services:
       start_period: 30s
 
   # ACE-Step's own published image, referenced directly -- not vendored, not
-  # built by us. Unlike machine-learning/, there's no wrapper for us to write
+  # built by us. Unlike clipseg/, there's no wrapper for us to write
   # here at all: ACE-Step already ships its own FastAPI server (see
   # server/app.py's /generate/music, which is a client of exactly this).
   # Validated 2026-07-29/30 (see docs/experiments/), across two real findings.
@@ -90,7 +90,7 @@ services:
   # -> `p9_client_rpc`, Docker Desktop's WSL2 cross-OS file-sharing protocol,
   # with the GPU sitting idle. First fix attempt: switch to a *project-relative*
   # bind mount instead (./data/acestep-checkpoints), reasoning that
-  # sound-effects/image-generation use that same style successfully.
+  # stable-audio/sdxl use that same style successfully.
   #
   # Second finding: that "fix" was incomplete. It worked once, immediately
   # after the container's own fresh download into that directory -- but a
@@ -100,7 +100,7 @@ services:
   # different project" vs. "downloaded by this container" -- it's reading a
   # large file cold (not already in the container's page cache) through
   # Docker Desktop's WSL2 bridge at all, regardless of which path or who
-  # wrote it. sound-effects/image-generation may simply not have been
+  # wrote it. stable-audio/sdxl may simply not have been
   # restart-tested cold in this same way; this isn't confirmed to be
   # ACE-Step-specific.
   #
@@ -149,10 +149,10 @@ services:
   # directly rather than rely on request-time auto-selection now that
   # loading happens eagerly. (This one *is* read directly by the API
   # server's own startup code, unlike ACESTEP_INIT_SERVICE.)
-  # `docker compose --profile audio up`.
+  # `docker compose --profile acestep up`.
   acestep:
     image: ghcr.io/ace-step/ace-step-1.5:latest
-    profiles: ["audio"]
+    profiles: ["acestep"]
     environment:
       - ACESTEP_MODE=api
       - ACESTEP_NO_INIT=false
@@ -172,24 +172,24 @@ services:
               count: all
               capabilities: [gpu]
 
-  # sound-effects/ -- built and validated (see docs/experiments/), unlike
-  # machine-learning/ above this is real, working code we own, so this
+  # stable-audio/ -- built and validated (see docs/experiments/), unlike
+  # clipseg/ above this is real, working code we own, so this
   # entry is active rather than commented. Still gated behind the same
   # profile so it never starts unintentionally (CPU-capable per its
   # Dockerfile, but noticeably faster with a GPU -- add a `deploy:` block
   # matching acestep's above if you want to pass one through). Model
   # weights download from the HF Hub on first start and are cached in the
-  # mounted volume across restarts. `docker compose --profile audio up`.
+  # mounted volume across restarts. `docker compose --profile stable-audio up`.
   #
   # stabilityai/stable-audio-open-1.0 is a *gated* HF repo -- downloading it
   # needs an authenticated token from an account that has accepted the
   # model's license on its Hugging Face page. HF_TOKEN below is substituted
   # from a local .env file (gitignored, never committed), which Compose
   # loads automatically -- never put the token directly in this file.
-  sound-effects:
-    build: ./sound-effects
-    profiles: ["audio"]
-    # See machine-learning above: pairs with BUSY_TIMEOUT, not optional.
+  stable-audio:
+    build: ./stable-audio
+    profiles: ["stable-audio"]
+    # See clipseg above: pairs with BUSY_TIMEOUT, not optional.
     restart: unless-stopped
     ports:
       - "8003:8003"
@@ -198,7 +198,7 @@ services:
       - MODEL_TTL=${MODEL_TTL:-900}
       - BUSY_TIMEOUT=${BUSY_TIMEOUT:-1200}
     volumes:
-      - sound-effects-hf-cache:/cache/huggingface
+      - stable-audio-hf-cache:/cache/huggingface
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8003/health', timeout=5)"]
       interval: 30s
@@ -213,12 +213,12 @@ services:
               count: all
               capabilities: [gpu]
 
-  # image-generation/ -- Stable Diffusion XL, same shape as sound-effects/
+  # sdxl/ -- Stable Diffusion XL, same shape as stable-audio/
   # above: built, own pyproject/Dockerfile, GPU passthrough from the start
-  # (unlike sound-effects, which initially lacked it -- learned that lesson
+  # (unlike stable-audio, which initially lacked it -- learned that lesson
   # already). A hosted API (Gemini's native image models) was tried first
   # and reverted: new Google AI Studio accounts require a non-refundable
-  # minimum prepay to use it at all. `docker compose --profile image up`.
+  # minimum prepay to use it at all. `docker compose --profile sdxl up`.
   #
   # MODEL_TTL (all three torch satellites): seconds a loaded model may sit
   # idle before it's unloaded and its VRAM released; 0 keeps it resident
@@ -227,7 +227,7 @@ services:
   # measured rather than assumed: SDXL alone occupies ~7.1GB of an 8.19GB
   # card, and the Docker VM has ~10GB of RAM for every container together,
   # so holding two models resident OOM-killed one (`Exited (137)`, seen
-  # repeatedly on sound-effects). With a TTL they take turns on the GPU
+  # repeatedly on stable-audio). With a TTL they take turns on the GPU
   # instead: whichever service is asked for next loads, the idle one has
   # already let go. Same pattern as Immich's MACHINE_LEARNING_MODEL_TTL
   # (whose 0-means-forever semantics these follow) and Ollama's
@@ -237,7 +237,7 @@ services:
   # cost specific to this deployment: a cold SDXL load here takes ~6
   # minutes (`Loading pipeline components...: 7/7 [06:08, 52.64s/it]`),
   # far longer than the ~30s generation it precedes. The cause is not the
-  # model -- it's that image-generation's and sound-effects' Hugging Face
+  # model -- it's that sdxl's and stable-audio' Hugging Face
   # caches are *bind mounts* under ./data, read through Docker Desktop's
   # WSL2 file-sharing layer: the same `p9_client_rpc` slowness diagnosed
   # for acestep above, which was fixed there by moving to named volumes
@@ -246,10 +246,10 @@ services:
   # model that costs 6 minutes to restore is worse than holding it unless
   # another service actually needs the card. Fixing those two mounts is
   # the prerequisite for dropping this back to 300.
-  image-generation:
-    build: ./image-generation
-    profiles: ["image"]
-    # See machine-learning above: pairs with BUSY_TIMEOUT, not optional.
+  sdxl:
+    build: ./sdxl
+    profiles: ["sdxl"]
+    # See clipseg above: pairs with BUSY_TIMEOUT, not optional.
     restart: unless-stopped
     ports:
       - "8005:8005"
@@ -263,7 +263,7 @@ services:
       # exists -- the same measurement that would let MODEL_TTL drop to 300.
       - BUSY_TIMEOUT=${BUSY_TIMEOUT:-1200}
     volumes:
-      - image-generation-hf-cache:/cache/huggingface
+      - sdxl-hf-cache:/cache/huggingface
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8005/health', timeout=5)"]
       interval: 30s
@@ -297,18 +297,18 @@ volumes:
   # comes back.
   #
   # These start empty and repopulate from the HF Hub on first use. Migrating
-  # the weights already on disk (./data/image-generation-cache and
-  # ./data/sound-effects-cache, ~14GB and ~5.4GB) was tried first and
+  # the weights already on disk (./data/sdxl-cache and
+  # ./data/stable-audio-cache, ~14GB and ~5.4GB) was tried first and
   # abandoned: the copy ran at ~2.6 MB/s, since reading the old bind mount is
   # exactly the bottleneck these volumes exist to escape -- ~2 hours
   # projected, against minutes to re-download at the ~57 MB/s this machine
   # actually pulls at. Measured, not assumed; see docs/experiments/.
   #
   # Those two directories are therefore still on disk and no longer mounted
-  # by anything (unlike ./data/machine-learning-cache, which that service
+  # by anything (unlike ./data/clipseg-cache, which that service
   # still bind-mounts -- its ~577MB of CLIPSeg weights never showed the
   # pathology worth fixing). Deleting ~19GB of weights isn't something a
   # compose edit should do implicitly, so that's left as a deliberate manual
   # step once these volumes are known to be populated.
-  image-generation-hf-cache:
-  sound-effects-hf-cache:
+  sdxl-hf-cache:
+  stable-audio-hf-cache:

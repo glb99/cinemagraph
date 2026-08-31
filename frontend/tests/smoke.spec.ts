@@ -88,12 +88,7 @@ test("setup tab reports every optional service and how to enable it", async ({ p
   ]) {
     await expect(page.getByText(service, { exact: true })).toBeVisible({ timeout: 10_000 });
   }
-  for (const envVar of [
-    "ML_SERVICE_URL",
-    "ACESTEP_URL",
-    "SOUND_EFFECTS_URL",
-    "IMAGE_GENERATION_URL",
-  ]) {
+  for (const envVar of ["CLIPSEG_URL", "ACESTEP_URL", "STABLE_AUDIO_URL", "SDXL_URL"]) {
     // .first(): each variable appears twice by design when the service is off
     // -- once as the row's own label, and once inside the "start it, then set
     // this" sentence, which has to name it to stand alone.

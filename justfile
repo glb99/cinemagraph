@@ -67,17 +67,17 @@ hosted:
 
 # SDXL image generation, plus CLIPSeg. Stops the audio satellites first.
 gpu-image:
-    docker compose stop acestep sound-effects 2>/dev/null || true
-    docker compose --profile ml --profile image up -d
+    docker compose stop acestep stable-audio 2>/dev/null || true
+    docker compose --profile clipseg --profile sdxl up -d
     @echo "first request after an idle MODEL_TTL pays the model load -- this is expected"
 
 # Note ACE-Step loads at startup and holds its VRAM: it is upstream's image
 # and is not under MODEL_TTL, unlike the three satellites this project owns.
 
-# ACE-Step music + Stable Audio sound effects. Stops image-generation first.
+# ACE-Step music + Stable Audio sound effects. Stops sdxl first.
 gpu-audio:
-    docker compose stop image-generation 2>/dev/null || true
-    docker compose --profile ml --profile audio up -d
+    docker compose stop sdxl 2>/dev/null || true
+    docker compose --profile clipseg --profile stable-audio --profile acestep up -d
     @echo "first request after an idle MODEL_TTL pays the model load -- this is expected"
 
 # Safe alongside anything: it has no GPU reservation in compose, so it runs
@@ -85,11 +85,18 @@ gpu-audio:
 
 # CLIPSeg only, for mask prompts. Safe to run alongside any other recipe.
 mask:
-    docker compose --profile ml up -d
+    docker compose --profile clipseg up -d
+
+# Every satellite container up at once, without loading any model onto the
+# GPU yet -- containers are cheap idle; only /initialize (or a first request)
+# actually touches VRAM. acestep is the one exception: it still eager-loads
+# at startup (see its own compose comment), so `up-all` pays that one cost.
+up-all:
+    docker compose --profile clipseg --profile stable-audio --profile sdxl --profile acestep up -d
 
 # Stop everything, including the profile-gated satellites.
 down:
-    docker compose --profile ml --profile audio --profile image down
+    docker compose --profile clipseg --profile stable-audio --profile sdxl --profile acestep down
 
 # Follow logs for whatever is running.
 logs *args:

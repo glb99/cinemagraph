@@ -1,7 +1,7 @@
 # Core image only: CLI + API + the built web UI, opencv/numpy/click/fastapi/uvicorn/httpx/
 # google-genai. Never torch/transformers -- those live entirely in the
-# separate machine-learning/ project (own pyproject.toml, own image, see
-# machine-learning/README.md), kept out of this image so it stays small and
+# separate clipseg/ project (own pyproject.toml, own image, see
+# clipseg/README.md), kept out of this image so it stays small and
 # fast to build/pull. `generation` extra (google-genai, a thin API client,
 # not a multi-GB local model -- see docs/DESIGN.md sec 3.2) is included
 # unconditionally alongside `server`; GeminiAdapter only actually registers

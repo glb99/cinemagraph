@@ -36,10 +36,10 @@ const STATE_LABELS: Record<State, string> = {
  * so this stays a small frontend-side table next to SERVICE_START_COMMANDS
  * in lib/tabs.ts rather than a new field on ServiceStatus. */
 const SERVICE_BLURB: Record<string, string> = {
-  IMAGE_GENERATION_URL: "SDXL — image generation, needs a GPU",
+  SDXL_URL: "SDXL — image generation, needs a GPU",
   ACESTEP_URL: "ACE-Step — music generation, needs a GPU",
-  SOUND_EFFECTS_URL: "Stable Audio Open — sound effects, needs a GPU and its licence accepted",
-  ML_SERVICE_URL: "CLIPSeg — mask by describing what to animate, runs on CPU",
+  STABLE_AUDIO_URL: "Stable Audio Open — sound effects, needs a GPU and its licence accepted",
+  CLIPSEG_URL: "CLIPSeg — mask by describing what to animate, runs on CPU",
 };
 
 function Badge({ state }: { state: State }) {

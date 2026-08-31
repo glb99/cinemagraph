@@ -3,7 +3,7 @@
 This service exists as a wrapper rather than cinemagraph shelling out
 to a script per call so that the model stays resident *between* requests
 instead of paying the multi-second checkpoint-load / GPU-init cost on every
-one. Same shape as sound-effects/app.py -- module-global singleton behind a
+one. Same shape as stable-audio/app.py -- module-global singleton behind a
 lazy getter, one /generate endpoint -- deliberately kept consistent since
 both are the same kind of thing (a single-purpose diffusion model wrapper),
 not because there's shared code between them (there isn't, on purpose --
@@ -14,7 +14,7 @@ separately in each service instead of being factored into a shared module).
 Residency is bounded by an idle TTL rather than lasting forever. Measured
 on this project's actual hardware: SDXL alone sits at ~7.1GB of an 8.19GB
 card, so while this service holds its model *nothing else can load* --
-sound-effects (Stable Audio Open) and ACE-Step each need several GB of
+stable-audio (Stable Audio Open) and ACE-Step each need several GB of
 their own, and the host's Docker VM has only ~10GB of RAM for all of them
 put together. Holding weights forever therefore didn't just waste memory,
 it made the satellites mutually exclusive: starting a second one
@@ -25,18 +25,18 @@ asked for next. This is the pattern Immich uses for its own ML service
 (MACHINE_LEARNING_MODEL_TTL, default 300s, 0 = never unload) and Ollama
 for model residency (OLLAMA_KEEP_ALIVE) -- the env var's semantics here
 follow Immich's, matching the convention this project already borrows from
-them elsewhere (see machine-learning/'s and server/'s own naming).
+them elsewhere (see clipseg/'s and server/'s own naming).
 
 The tradeoff is real, and on this deployment it is much larger than it
 looks -- measured, not estimated: a cold load here takes **~6 minutes**
 (`Loading pipeline components...: 7/7 [06:08, 52.64s/it]`), against ~30s
 for the generation itself. That is not SDXL being slow; it is this
 service's Hugging Face cache being a *bind mount*
-(./data/image-generation-cache) read through Docker Desktop's WSL2
+(./data/sdxl-cache) read through Docker Desktop's WSL2
 cross-OS file-sharing layer -- the identical `p9_client_rpc` pathology
 already diagnosed for ACE-Step and documented in docker-compose.yml, where
 it was fixed by switching that service to **named volumes**. The same fix
-has never been applied here or to sound-effects/, which is why the reload
+has never been applied here or to stable-audio/, which is why the reload
 cost is what it is. Until it is, keep MODEL_TTL generous (see compose):
 unloading a model that takes 6 minutes to get back is worse than holding
 it, unless another service genuinely needs the card.
@@ -166,7 +166,7 @@ BUSY_TIMEOUT = int(os.environ.get("BUSY_TIMEOUT", "1200"))
 # It must never block indefinitely -- that was the original bug.
 LOCK_ACQUIRE_TIMEOUT = 5.0
 
-app = FastAPI(title="image-generation service")
+app = FastAPI(title="sdxl service")
 
 _pipe = None
 _img2img_pipe = None

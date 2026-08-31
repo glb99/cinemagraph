@@ -57,7 +57,7 @@ technology sits behind a small, stable seam:
 
 - `POST /segment` (HTTP) is the seam for semantic masking — the core neither knows nor
   cares whether CLIPSeg or something else answers it.
-- `POST /generate` (HTTP, to `image-generation/`) is the seam for image generation — SDXL
+- `POST /generate` (HTTP, to `sdxl/`) is the seam for image generation — SDXL
   today (Gemini was tried and reverted, see §5.2/§7); §3.6 plans to make this a registered,
   swappable adapter behind a stable `ImageGenerator` port, rather than the one hardcoded
   shape `run_image_job` currently depends on.
@@ -82,7 +82,7 @@ Two orthogonal questions place every new capability:
 | Core dependency | `[project.dependencies]` | opencv, numpy, click |
 | Optional, same env | `[project.optional-dependencies]` extra | `server` (fastapi/uvicorn) |
 | Light sibling module | own directory, root pyproject extra | `generation/` (planned, API-backend case) |
-| Isolated service | own directory, **own pyproject/lockfile/venv/container** | `machine-learning/` (torch-class deps) |
+| Isolated service | own directory, **own pyproject/lockfile/venv/container** | `clipseg/` (torch-class deps) |
 
 This mirrors [uv's official guidance](https://docs.astral.sh/uv/concepts/projects/workspaces/):
 extras for optional-but-same-environment features; fully separate projects (not workspace
@@ -429,9 +429,9 @@ cinemagraph/
 │                               #   SDXLAdapter/GeminiAdapter/ACEStepAdapter/StableAudioAdapter +
 │                               #   3 independent registries, sec 3.6); sibling package to
 │                               #   cinemagraph, same distribution
-├── machine-learning/          # isolated service: CLIPSeg semantic masking (validated)
-├── sound-effects/             # isolated service: Stable Audio Open (validated)
-├── image-generation/          # isolated service: Stable Diffusion XL (validated)
+├── clipseg/          # isolated service: CLIPSeg semantic masking (validated)
+├── stable-audio/             # isolated service: Stable Audio Open (validated)
+├── sdxl/          # isolated service: Stable Diffusion XL (validated)
 ├── tests/                     # 109 tests: contracts, invariants, smoke (core + API + library);
 │                               #   tests/integration/ adds 2 more, excluded from the default
 │                               #   run (needs a live deployed stack -- see sec 3.7/5.9)
@@ -455,8 +455,8 @@ looped output, full CLI/API parity (mask upload, per-effect overrides, `loop_dur
 (`/capabilities`, 503s), a persistent content-addressed asset library (§5.1 — implemented and
 wired into all four generate/render routes; deliberately not wired into the CLI's
 `make`/`from-photo`, see the decision log), and four optional satellite services behind that
-degradation seam: `sound-effects/` (Stable Audio Open, validated end-to-end),
-`machine-learning/` (CLIPSeg, validated end-to-end), `image-generation/` (Stable Diffusion
+degradation seam: `stable-audio/` (Stable Audio Open, validated end-to-end),
+`clipseg/` (CLIPSeg, validated end-to-end), `sdxl/` (Stable Diffusion
 XL, validated end-to-end), and a client to ACE-Step's own server (music generation, only the
 absent-service path proven).
 
@@ -492,7 +492,7 @@ direction below, informed by [Hydrus](https://hydrusnetwork.github.io/hydrus/faq
   render/generate itself already produced a real, usable file. The CLI's `make`/
   `from-photo` deliberately stay unwired — see the decision-log entry below for why.
 
-### 5.2 Image generation (`image-generation/`) — IMPLEMENTED, validated
+### 5.2 Image generation (`sdxl/`) — IMPLEMENTED, validated
 
 Two backends were tried, in order, before landing here -- see
 `docs/experiments/2026-07-29-image-generation-backend-choice.md` for the full account:
@@ -505,17 +505,17 @@ Two backends were tried, in order, before landing here -- see
    Imagen (the other Gemini-family image API) was rejected earlier in the same session for
    an unrelated reason: those models are being shut down 2026-08-17.
 2. **Local Stable Diffusion XL**, per this section's own original fallback plan: an
-   isolated service (own `pyproject.toml`/`Dockerfile`, same tier as `machine-learning/`/
-   `sound-effects/`), `diffusers`, GPU passthrough from the start. Chosen over other local
+   isolated service (own `pyproject.toml`/`Dockerfile`, same tier as `clipseg/`/
+   `stable-audio/`), `diffusers`, GPU passthrough from the start. Chosen over other local
    options (Flux, PixArt-Sigma) after checking current (2026) VRAM/quality data: SDXL is the
    best fit for an 8GB GPU (~7GB used natively, no quantization needed), at the cost of a
    real quality gap against frontier hosted models -- accepted given the billing friction on
    the hosted route.
 
-`image-generation/` follows the exact shape `sound-effects/` established: `POST /generate`
+`sdxl/` follows the exact shape `stable-audio/` established: `POST /generate`
 (multipart/form-data), `GET /health`, eager text-to-image model load at startup. Wired into
 `cinemagraph`'s own API the same way as `/generate/sound-effect`
-(`IMAGE_GENERATION_URL`, `call_optional_service`, a background job). Validated end-to-end
+(`SDXL_URL`, `call_optional_service`, a background job). Validated end-to-end
 against a real GPU (RTX 4060): both the service standalone and the full chain through
 `POST /generate/image` → job polling → file download → the web UI's Image tab, with the
 actual `<img>` element confirmed loaded (`complete: true`, correct 1024x1024 dimensions) and
@@ -531,7 +531,7 @@ every request, `enable_attention_slicing()`) -- verified working end to end, but
 under heavy/rapid use on this card, an accepted tradeoff rather than something still being chased.
 Also found, then root-caused and fixed the same day: `GET /capabilities` intermittently reported
 `image_generation: false` even when the service was confirmed healthy and reachable. Cause:
-`image-generation/app.py`'s `POST /generate` was `async def` but called the SDXL pipeline
+`sdxl/app.py`'s `POST /generate` was `async def` but called the SDXL pipeline
 synchronously with no `await`/`asyncio.to_thread` -- blocking its entire single-worker process,
 including its own `/health`, for the whole duration of a generation. The same bug class already
 documented for ACE-Step (`docs/experiments/2026-07-29-music-generation-live-verification.md`,
@@ -542,7 +542,7 @@ Verified `/health` stays responsive during generation and `/capabilities` report
 across repeated checks, with no regression to either generation mode. See the experiment log for
 the full investigation and fix.
 
-### 5.3 Semantic masking (`machine-learning/`) — IMPLEMENTED, validated
+### 5.3 Semantic masking (`clipseg/`) — IMPLEMENTED, validated
 
 CLIPSeg behind `POST /segment`, loaded via `transformers` (`CLIPSegProcessor`/
 `CLIPSegForImageSegmentation`, checkpoint `CIDAS/clipseg-rd64-refined`), **not** via
@@ -552,13 +552,13 @@ is a real, maintained PyPI package that happens to support CLIPSeg as one of man
 architectures. Same distinction that matters for any future git-only research repo.
 `server/app.py`'s `/mask/semantic` proxy now returns the service's raw `image/png` bytes
 unmodified (it previously called `.json()` on the response — a leftover from before this
-service existed — fixed when this was built). Same shape as `sound-effects/`: own
+service existed — fixed when this was built). Same shape as `stable-audio/`: own
 `pyproject.toml`/`Dockerfile`, eager startup load, per-request inference. Validated
 end-to-end against a real GPU (RTX 4060, reusing `audio-effect-generation`'s existing
 `torch`/`transformers` install): standalone `POST /segment` on a real photo produced a
 correctly-sized, non-degenerate grayscale PNG, and the full chain through
-`cinemagraph`'s own `POST /mask/semantic` (with `ML_SERVICE_URL` pointed at it)
-round-tripped the identical bytes. See `machine-learning/README.md`'s Validated section
+`cinemagraph`'s own `POST /mask/semantic` (with `CLIPSEG_URL` pointed at it)
+round-tripped the identical bytes. See `clipseg/README.md`'s Validated section
 and `docs/experiments/2026-07-27-audio-model-serving-research.md`.
 
 ### 5.4 Effect realism improvements
@@ -868,7 +868,7 @@ same remaining work:
   as well as "run a local render," with no changes needed to `jobs.py`. **Validated
   against a live server (2026-07-29), twice.** First against ACE-Step running natively on
   the host (a local ACE-Step-1.5 checkout, `ACESTEP_URL=http://host.docker.internal:8001`),
-  then containerized to match `sound-effects/`/`image-generation/`'s shape: `acestep:` in
+  then containerized to match `stable-audio/`/`sdxl/`'s shape: `acestep:` in
   `docker-compose.yml` runs the published `ghcr.io/ace-step/ace-step-1.5:latest` image
   under `--profile audio`, `ACESTEP_URL=http://acestep:8001`. The containerizing pass found
   a real bug: bind-mounting the host checkout's already-downloaded `checkpoints/` directory
@@ -885,7 +885,7 @@ same remaining work:
   finished, same rigor as photo/video/image. The host-native route is kept as a documented
   alternative in `docker-compose.yml`. See `docs/experiments/`.
 - **Hosted alternative considered and rejected (2026-07-31): Google Lyria.** With a
-  working paid Gemini API key already in hand (from the image-generation work), Lyria
+  working paid Gemini API key already in hand (from the sdxl work), Lyria
   looked like a natural second `MusicGenerator` adapter, the same shape `GeminiAdapter`
   proved out for images. Confirmed via real API calls, not docs: `client.aio.interactions
   .create(model="lyria-3-clip-preview", response_format={"type": "audio", ...})` --
@@ -902,7 +902,7 @@ same remaining work:
   would mean arbitrarily cutting it off mid-stream (no proper musical ending), on top of
   building against an API Google itself labels experimental. `ACEStepAdapter` remains the
   only registered `MusicGenerator`.
-- **Sound effects — Stable Audio Open, wrapped in `sound-effects/` — done, and
+- **Sound effects — Stable Audio Open, wrapped in `stable-audio/` — done, and
   validated for real.** The premature-to-build call from the first pass of this section
   was revisited and reversed: once sound-effect generation is meant to be a
   `cinemagraph` feature (reachable via its own API, the way music now is), the
@@ -918,7 +918,7 @@ same remaining work:
   polling → file download. Not validated: the Docker build itself (Docker wasn't running
   in the validating session) — Python-level logic is proven, containerization isn't.
 See §5.3 for the fourth capability in this same family: **semantic masking —
-CLIPSeg, wrapped in `machine-learning/` — built and validated for real**, same "own the
+CLIPSeg, wrapped in `clipseg/` — built and validated for real**, same "own the
 wrapper" category as Stable Audio Open. Segmentation *quality* for this project's actual
 images (as opposed to "does the service work at all") still hasn't been judged by eye
 across a range of prompts/photos — that's a usage question, not a plumbing one.
@@ -953,7 +953,7 @@ related but separate, deliberately deferred idea (§3.6, §6).
 
 **Done (2026-07-31):** `server/generation_ports.py`, `server/generation_adapters.py`
 (`SDXLAdapter`), `server/generation_registry.py` — `run_image_job` now depends on an
-injected `ImageGenerator` instead of building the image-generation/ request inline;
+injected `ImageGenerator` instead of building the sdxl/ request inline;
 `app.py` registers `"sdxl"` at import time. Pure refactor, no behavior change, verified
 by `uv run pytest` (78 passed) plus a direct import check. Music/sound-effect generation
 remain hardcoded per §3.6's own sequencing — not started until this pattern is needed a
@@ -963,7 +963,7 @@ second time.
 (§5.2's earlier reverted attempt) was re-adopted, this time coexisting with SDXL rather
 than replacing it — the registry's per-request `model` field now does real work for the
 first time. Lives in a new `generation/` sibling module (its own root-pyproject extra,
-`google-genai`, gated behind `GEMINI_API_KEY`) rather than `image-generation/`'s isolated-
+`google-genai`, gated behind `GEMINI_API_KEY`) rather than `sdxl/`'s isolated-
 service shape, since it's a thin hosted-API client, not a multi-GB local model (§3.2's
 tier table already predicted this exact "light sibling module" placement). `GET
 /capabilities` gained `image_generation_models` so the web UI's model dropdown can build
@@ -1024,7 +1024,7 @@ from the web UI — indistinguishable from "never configured at all." Considered
 rejected a heavier fix first: auto-deploying the right container from the UI on selection,
 which would need `core` to hold the Docker socket (a real privilege-escalation surface for
 a personal tool) and, since this project's single 8GB GPU can only usefully run one
-GPU-heavy service at a time (already-observed contention running `image-generation` and
+GPU-heavy service at a time (already-observed contention running `sdxl` and
 `acestep` together), would also need to auto-stop whatever else is running — a real
 orchestration layer, not justified for a single-user local tool per §6's own ceiling
 (`docker-compose`, nothing heavier without a real trigger).
@@ -1034,13 +1034,13 @@ field (per-capability, purely additive) distinguishing "no env var/key set at al
 to hint about, tab correctly stays hidden) from "configured but the health check currently
 fails" (the tab now still shows, labeled with a `⚠`, and its own section displays a banner
 naming the exact `docker compose --profile X up service` command to run). `image_generation`'s
-own `configured` is true if *either* backend (`IMAGE_GENERATION_URL` or `GEMINI_API_KEY`) has
+own `configured` is true if *either* backend (`SDXL_URL` or `GEMINI_API_KEY`) has
 any config present, matching how its `available` bool already unions the two. No server-side
 polling/push needed — this reuses the exact `GET /capabilities` call the UI already makes once
 on page load.
 
 Verified in a real browser against a real running `core` container (rebuilt after this
-change) with `ACESTEP_URL`/`SOUND_EFFECTS_URL` configured but neither container started:
+change) with `ACESTEP_URL`/`STABLE_AUDIO_URL` configured but neither container started:
 both tabs appeared (previously invisible), each showing its hint banner with the correct
 start command.
 
@@ -1055,7 +1055,7 @@ Researched against solo-experimental reality, not team-production cargo culting.
 | **uv** (adopted) | instant env sync makes branch-hopping between experiments cheap |
 | **pytest on invariants** (adopted) | the safety net that makes aggressive refactors safe — proven during phases 2–3 |
 | **git branches as experiment isolation** | an experiment = a branch; merged if it survives, deleted if not. No tooling needed |
-| **Capability flags via env vars** (adopted) | `ML_SERVICE_URL` unset = feature off. This *is* the feature-flag system this project needs |
+| **Capability flags via env vars** (adopted) | `CLIPSEG_URL` unset = feature off. This *is* the feature-flag system this project needs |
 | **`docs/experiments/` log** (adopted) | one short markdown note per experiment (what/why/verdict) — the lab notebook. Costs minutes, saves re-running dead ends |
 | **Golden-frame checks** (adopted) | `scripts/golden_check.py`, diffs rendered frames against blessed PNGs in `tests/golden/`; catches "the refactor changed the pixels" instantly, offline. Kept separate from `tests/` on purpose — it's a regression check, not a correctness contract |
 
@@ -1088,8 +1088,8 @@ Decisions already made, with reasoning — so they aren't accidentally relitigat
 | A uv **workspace** was considered and rejected for `cinemagraph` + this package, not just for the heavy services | the uv docs' own criterion for rejecting a workspace is conflicting requirements or wanting separate venvs per member — neither applies here (no dependency conflict, same `requires-python`, and both need to be co-installed, not isolated). A workspace would have been *appropriate* for this pair; it just wasn't *necessary*, since they're already one distribution. The rejection that matters is the heavy-ML-services one below, whose criterion (`requires-python` intersection, torch version conflicts, wanting separate venvs) genuinely applies there |
 | Renamed `api` → `server` (directory, extra name, module paths) | matches [Immich](https://github.com/immich-app/immich/tree/main/server)'s convention for this exact role. "api" overclaimed: this package orchestrates rendering, music generation, sound-effect generation, and masking behind whatever door reaches it (HTTP today, conceivably something else later) — "api" describes only the protocol, not the job. It also collided with the FastAPI instance's own conventional name: `api.app:app` would have become `app.app:app` under the more obvious alternative rename ("app"), a stutter with a package literally named `app`; `server.app:app` doesn't have that problem. The `server` name change did *not* prompt renaming the distribution (`cinemagraph-tool`) or the `cinemagraph` package — those remain a separate, larger identity question, not resolved here |
 | Heavy ML = separate project, not uv workspace | shared lockfile would reintroduce torch into the core ([uv docs](https://docs.astral.sh/uv/concepts/projects/workspaces/)) |
-| Removed the root `ml` extra (`torch`/`transformers`) from `pyproject.toml` | predated `machine-learning/` becoming its own standalone project with its own deps; confirmed dead rather than assumed dead — nothing in `cinemagraph` or `server` ever imported those packages, and the root `Dockerfile` already excluded it from every build. Kept as a stray declaration it would have been a second, contradictory answer to "where do torch-class deps live" alongside the actual answer (an isolated service) |
-| `machine-learning/` naming (was `ml_sidecar/`) | matches [Immich](https://github.com/immich-app/immich/tree/main/machine-learning); "sidecar" wrongly implied same-pod k8s semantics |
+| Removed the root `ml` extra (`torch`/`transformers`) from `pyproject.toml` | predated `clipseg/` becoming its own standalone project with its own deps; confirmed dead rather than assumed dead — nothing in `cinemagraph` or `server` ever imported those packages, and the root `Dockerfile` already excluded it from every build. Kept as a stray declaration it would have been a second, contradictory answer to "where do torch-class deps live" alongside the actual answer (an isolated service) |
+| `clipseg/` naming (was `ml_sidecar/`) | matches [Immich](https://github.com/immich-app/immich/tree/main/machine-learning); "sidecar" wrongly implied same-pod k8s semantics |
 | Degradation checked per-request, never at startup | core must start and work with every optional satellite absent |
 | Jobs are in-memory and ephemeral | personal single-process tool; the *library* (§5.1), not jobs, is where persistence belongs |
 | `version = "0"`, no semver | it's an application, not a published library |
@@ -1098,7 +1098,7 @@ Decisions already made, with reasoning — so they aren't accidentally relitigat
 | Golden-frame check is a script, not a pytest test | it's a regression check against *previous* output, not a correctness contract against a spec — different kind of thing, see §3.5 |
 | Vendoring ACE-Step's/any actively-developed upstream's source: rejected | copying code you don't maintain means owning its update churn forever; referencing its published image gets the same "one `docker compose up`" outcome for free |
 | ACE-Step referenced by published image, never a local `build: context: ../ACE-Step-1.5` | a relative path to a sibling directory only works on one machine with one exact folder layout; a registry image reference is portable |
-| Isolated services (`machine-learning/`, future audio wrapper) never share code with each other | that's exactly the coupling isolation exists to prevent; the actual shared surface (a `/health` route, "load model once") is a few lines — trivial duplication beats a shared dependency, same lesson as rejecting a uv workspace |
+| Isolated services (`clipseg/`, future audio wrapper) never share code with each other | that's exactly the coupling isolation exists to prevent; the actual shared surface (a `/health` route, "load model once") is a few lines — trivial duplication beats a shared dependency, same lesson as rejecting a uv workspace |
 | A `justfile`, not a `Makefile` | `make` isn't installed on the Windows host this project is developed on; `just` is. Shipping a Makefile would have meant shipping a file the author cannot run. It also avoids make's tab-sensitivity and `.PHONY` bookkeeping for a file that declares no build artifacts. `set windows-shell` pins bash so recipes behave the same everywhere |
 | `gpu-image`/`gpu-audio` each stop the profile they conflict with, rather than documenting the conflict | the mutual exclusion between the torch satellites was already real, already measured, and already written down — and still entirely dependent on the operator remembering it at the moment they type a command. Encoding it in the recipe is the difference between a documented constraint and an enforced one. Deliberately *not* solved by a compose-level mechanism: Compose has no "these profiles are mutually exclusive" primitive, and inventing one via `depends_on` would misrepresent it as an ordering problem. It is the operator-level form of the admission control surveyed in `docs/experiments/2026-08-21-model-lifecycle-prior-art.md` |
 | `cinemagraph doctor` lives in its own top-level `src/diagnostics/`, not `cinemagraph/doctor.py` | same cross-cutting test `asset_library` passed (§5.1): it knows about satellite URLs, Docker, the GPU and the frontend bundle, none of which the core photo/video package may learn about. Stdlib-only for the same reason too — it must run from a bare `uv sync` with no extras, since "the server extra isn't installed" is one of the things it reports. So `urllib` not `httpx`, and `nvidia-smi` parsed from CSV rather than `torch.cuda` (torch isn't a dependency of this project at all, and nvidia-smi reports the whole card including memory held by other processes — the number that actually matters when four satellites share one GPU) |
@@ -1111,9 +1111,9 @@ Decisions already made, with reasoning — so they aren't accidentally relitigat
 | `server/_external_service.py` — one shared client helper, used by every optional-service route | this *is* safe to share: it never crosses the isolation boundary, since it's client-side code living in the one codebase (`server/`) that already calls every one of these services |
 | CLIPSeg must be loaded via `transformers`, never `pip install git+https://github.com/timojl/clipseg` | the original repo isn't a real PyPI package (git-install only); `transformers` is a maintained package that happens to support CLIPSeg as one of many architectures |
 | Reversed the "premature" call on the Stable Audio Open wrapper and built it | `RESEARCH.md`'s "wait until reload cost hurts" reasoning was written for a standalone script with no caller; once it's meant to be a `cinemagraph` feature, the alternative to a wrapper is subprocess-shelling from `server/app.py`, which the same doc calls fragile — a real consumer changes which of that doc's own criteria applies |
-| `sound-effects/` service built and code-reviewed but not vendored from a third party | unlike CLIPSeg/ACE-Step, this one *is* code this project owns and wrote (ported from the proven `audio-effect-generation` experiment) — "own the wrapper" was always the plan for this capability, this just executed it |
-| `machine-learning/` built following the exact `sound-effects/` shape (own pyproject/Dockerfile, eager startup load, raw-bytes response) | consistency across the two isolated services beats bespoke structure per service — a future third service should follow the same shape unless it has a genuine reason not to |
-| `/mask/semantic`'s proxy fixed to return raw `image/png` bytes instead of `.json()` | it was written before `machine-learning/`'s actual contract (a PNG mask, per its README) was implemented against; caught and fixed while building the real service, not left as a silent mismatch |
+| `stable-audio/` service built and code-reviewed but not vendored from a third party | unlike CLIPSeg/ACE-Step, this one *is* code this project owns and wrote (ported from the proven `audio-effect-generation` experiment) — "own the wrapper" was always the plan for this capability, this just executed it |
+| `clipseg/` built following the exact `stable-audio/` shape (own pyproject/Dockerfile, eager startup load, raw-bytes response) | consistency across the two isolated services beats bespoke structure per service — a future third service should follow the same shape unless it has a genuine reason not to |
+| `/mask/semantic`'s proxy fixed to return raw `image/png` bytes instead of `.json()` | it was written before `clipseg/`'s actual contract (a PNG mask, per its README) was implemented against; caught and fixed while building the real service, not left as a silent mismatch |
 | `server/service.py` split out of `app.py`; routes hold no workflows | the standard FastAPI router/service split ("routers should not do everything"). Concretely: `run_music_job`'s failure and timeout branches were unreachable through an HTTP round-trip and therefore untested — extracting them made 5 new unit tests possible. Adopted the router/service layer only; skipped `repositories/`/`models/`/DI-session layering from the same guides, which assumes a DB and team scale we don't have |
 | A `background_tasks.add_task` job is plain `def` unless it has a genuine `await`-worthy operation (real network I/O); the moment it doesn't, it collapses to sync rather than `async def` + a manufactured `asyncio.to_thread` wrap | plain `def` gets Starlette's dispatch (`run_in_threadpool`) *unconditionally* — there is no way to write it wrong. An `async def` job with no real awaiting left is strictly worse: same runtime outcome, but now depends on the author remembering to wrap every blocking call correctly, with zero framework safety net if they forget (it compiles, it runs fine in casual testing, and it silently freezes the whole server the first time the omission is actually hit). `run_render_job` (no external calls) is sync; `run_music_job`/`run_sound_effect_job`/`run_photo_semantic_mask_job` (each makes a real HTTP call) are async. If a future job ever loses its last genuine `await` — e.g. a rewrite that makes a service call optional or removes it — it should collapse back to plain `def`, not keep an async signature that no longer describes anything real about the function |
 | Prompt→mask chaining lives in `service.py`, not in the core library or the CLI | it's the one module allowed to know about *both* external services and the render pipeline; `cinemagraph/` still never learns HTTP exists, and `_external_service.py` still never learns renders exist |
@@ -1128,7 +1128,7 @@ Decisions already made, with reasoning — so they aren't accidentally relitigat
 | `config.py` deliberately does not cover `CINEMAGRAPH_LIBRARY_DIR` | `asset_library` has zero deps beyond the stdlib by design; importing `server.config` there would smuggle a server-tier (`pydantic`) dependency into a package meant to stay usable standalone, the exact thing the tier discipline in §3.2 exists to prevent. Two config mechanisms (env-direct for the library, `Settings` for server) is correct here, not an inconsistency to "finish" |
 | `OptionalService` bundles url/name/env-var per service | those three facts (e.g. ACE-Step's URL, "Music generation" for error text, `"ACESTEP_URL"` for the "not configured" message) were previously passed together at every one of `run_music_job`'s three `call_optional_service` call sites; one dataclass ends the repetition without adding a class hierarchy nothing else needs |
 | Moved `library.py` out of `cinemagraph/` into its own top-level package `src/asset_library/` (2026-07-28) | the library's job was never specific to cinemagraphs — it's meant to catalog output from every service in this project (music, sound effects, masks, not just photo/video renders). Keeping it nested inside a package named after one specific feature was a naming mismatch that would only get more awkward as more services started depending on it. `CINEMAGRAPH_LIBRARY_DIR` and the `~/.cinemagraph/library` default path were kept as-is — those name the *product*'s data home, not the Python package, matching the sibling `CINEMAGRAPH_DATA_DIR` convention which is equally not tied to any one package name |
-| `docker-compose.override.yml` for local dev: bind-mount `./src` over the image's baked-in copy | Compose auto-merges override files with no extra flags, so this is zero-friction — plain `docker compose up` always serves whatever's on disk, never a stale image. Works because `uv sync` installs the project editable by default (confirmed via the venv's own `.pth` file); the image's install already resolves imports through `/app/src`, so a live bind mount over that exact path is sufficient. Scoped to `core` only — `machine-learning`/`sound-effects` are edited far less often and carry slow-to-rebuild dependencies |
+| `docker-compose.override.yml` for local dev: bind-mount `./src` over the image's baked-in copy | Compose auto-merges override files with no extra flags, so this is zero-friction — plain `docker compose up` always serves whatever's on disk, never a stale image. Works because `uv sync` installs the project editable by default (confirmed via the venv's own `.pth` file); the image's install already resolves imports through `/app/src`, so a live bind mount over that exact path is sufficient. Scoped to `core` only — `clipseg`/`stable-audio` are edited far less often and carry slow-to-rebuild dependencies |
 | `--reload`/`--reload-dir` added, then removed (2026-07-28 → 2026-07-29) | Initially bundled with the mount above for auto-reload on save. Reverted after a real crash: `watchfiles`' rust-based watcher failed with `Cannot allocate memory` under the memory pressure of rendering a real (non-tiny-fixture) photo, and since it runs inside uvicorn's own reloader process, that crash took the whole server down, not just the reload mechanism — discovered through actual use, not testing. The bug this workflow was meant to fix (a stale image) is fully solved by the mount alone; `--reload` was solving a different problem (needing to restart manually) that turned out not worth the crash risk. A source edit now needs `docker compose restart core` — fast, unambiguous, and immune to this failure mode entirely, since there's no watcher process to crash. See `docs/experiments/2026-07-28-docker-dev-reload.md`'s follow-up section |
 | `CINEMAGRAPH_LIBRARY_DIR=/data/library` added to `docker-compose.yml`'s `core` service (2026-07-29) | Found by directly testing, not assumed: added an asset via the API, ran `docker compose down` + `up` (container removed and recreated, not just restarted), and the library came back empty. Root cause: nothing mapped the library's default path (`~/.cinemagraph/library` → `/root/.cinemagraph/library` in the container, since it runs as root) to any host volume, so it only ever lived in the container's own writable layer — surviving a `restart` but silently wiped by any command that actually removes the container, directly contradicting the library's own docstring ("meant to survive restarts by design... unlike the API's ephemeral per-job scratch space"). Fixed by pointing it at a subdirectory of the already-mounted `/data` instead of adding a new volume. Re-verified the exact failing sequence (add asset → `down` → `up` → check `GET /library`) after the fix and confirmed the asset survives |
 | Bind mount + manual restart replaced by Docker Compose's own `develop.watch` (`sync+restart` for `src/`, `rebuild` for `pyproject.toml`/`uv.lock`) (2026-07-29) | Researched Docker's official docs before choosing an approach rather than hand-rolling further: `docs.docker.com/compose/how-tos/file-watch/` is Compose's own documented live-dev mechanism, and its file-watching runs on the **host** via the Compose CLI, never inside the container — structurally different from `uvicorn --reload`'s in-container `watchfiles` process, which is what had crashed. This isn't a smaller version of the same risk, it's a different mechanism that doesn't share the container's memory at all. Directly verified by reproducing the exact failure scenario: rendered a large real photo (memory climbed to 3.7GB+, same order of magnitude that crashed `--reload`) with `docker compose watch core` running, and the container stayed healthy throughout — no crash, no restart, `docker logs` showed nothing but the render's own output. Also verified the replacement automation itself: editing `server/ui.py`'s `<title>` on the host auto-synced and auto-restarted the container with zero commands beyond the edit (confirmed via the container's reset uptime and the change appearing in `GET /`), superseding the manual `docker compose restart core` step from the previous entry. Supersedes both this row and the one above it — kept for history since each was independently useful context for why the next was tried |
@@ -1139,12 +1139,12 @@ Decisions already made, with reasoning — so they aren't accidentally relitigat
 | Library registration is best-effort, never allowed to flip a successful job to an error | the render/generate already succeeded and its file already exists by the time registration runs; a cataloging-side failure (e.g. the library's own storage location being unwritable) is a real but separate problem that shouldn't hide a working result from the caller. `service.py`'s `_register_in_library` swallows exceptions rather than letting them reach the job's own try/except |
 | `run_music_job`/`run_sound_effect_job`/`run_photo_semantic_mask_job` take an explicit `call_service=call_optional_service` parameter instead of calling that name via module import; `run_photo_semantic_mask_job` additionally takes `render_fn=pipeline.save_cinemagraph_from_photo` the same way (2026-07-28) | mirrors `run_render_job`'s existing `render_fn` parameter — that function was already dependency-injected this way, so hardcoding these calls in the other functions was an inconsistency, not a deliberate choice. Tests previously reached these seams via `monkeypatch.setattr(service, "call_optional_service"/"service.pipeline", ...)`, which works but patches this module's namespace rather than using an explicit, visible-in-the-signature seam; passing a fake directly as `call_service=`/`render_fn=` is the same swap made explicit. Neither parameter ever varies across real callers (`app.py` never passes anything but the default for either) — the justification isn't production polymorphism, it's that an explicit parameter is a refactor-safe, self-documenting seam: `monkeypatch.setattr` has to guess the exact name a call site looks up, which silently stops faking anything if an import is ever restructured, while an injected parameter can't fail that way. Deliberately did **not** apply the same treatment to `asset_library.add` (called from the shared `_register_in_library` helper): that would mean threading a parameter through all four job functions to serve exactly one test, versus these two changes which each touch one function and mirror an already-established sibling |
 | Added a fifth "Library" tab to the web UI (2026-07-28) | now that every render/generate route auto-catalogs its output, the missing piece was a way to actually see it -- jobs otherwise vanish from `GET /jobs/{id}` after a server restart even though the files persist. Always shown (not capability-gated) since the library itself has no optional-service dependency. Client-side kind/tag filtering over the already-existing `GET /library`; a preview element (img/video/audio/download-link) is chosen by the asset's file extension rather than its `kind`, since "generated" alone doesn't distinguish a video from a sound effect. `asset.original_filename`/`asset.tags` are user-supplied, so the card is built via `createElement`/`textContent`, never `innerHTML`, ruling out markup injection from an upload's filename or a manually-added tag. Verified against a live server: rendering a real photo made it appear in the tab with a genuinely playable preview (`readyState: 4`, correct dimensions), and delete-then-refresh confirmed end to end |
-| `sound-effects` compose entry gained a GPU `deploy:` block and `HF_TOKEN=${HF_TOKEN}` (2026-07-29) | found by actually running `docker compose --profile audio up`, not by reading the code: the GPU passthrough was missing despite the service's own comment inviting one, and `stabilityai/stable-audio-open-1.0` turned out to be a *gated* HF model, failing with a 401 with no token configured at all -- neither had ever been exercised through Docker before. `HF_TOKEN` is substituted from a local `.env` (gitignored, Compose auto-loads it) rather than hardcoded, so the token is never committed |
-| `sound-effects/app.py` writes WAV via the stdlib `wave` module instead of `torchaudio.save` | a real request against a real GPU reached the save step and failed: recent `torchaudio` delegates WAV encoding to an optional `torchcodec` backend, which itself needs system-level FFmpeg shared libraries the image doesn't have (`libavutil.so.56: cannot open shared object file`). Chasing that further (apt packages, matching FFmpeg versions to what `torchcodec` was built against) was real dependency-whack-a-mole for a feature the generation logic itself doesn't need. WAV is simple enough not to need a library at all -- convert the output tensor to int16 PCM and write it directly. Verified the actual output, not just that the request returned 200: parsed the resulting file with `wave` (stereo, 44.1kHz, exactly the requested duration) and checked the raw samples weren't silence (full dynamic range, 95% non-zero) |
-| `numpy` deliberately left unpinned in `sound-effects/pyproject.toml` despite being imported directly in `app.py` | adding an explicit `numpy>=1.26.0,<3` produced a real `pip` `ResolutionImpossible`: `stable-audio-tools`'s own dependency chain (`laion-clap`) pins an exact `numpy==1.23.5`, and a second, looser constraint on top was unsatisfiable. `numpy` was already guaranteed present transitively via `torch`/`stable-audio-tools`, so the explicit pin added a real conflict for zero benefit |
+| `stable-audio` compose entry gained a GPU `deploy:` block and `HF_TOKEN=${HF_TOKEN}` (2026-07-29) | found by actually running `docker compose --profile audio up`, not by reading the code: the GPU passthrough was missing despite the service's own comment inviting one, and `stabilityai/stable-audio-open-1.0` turned out to be a *gated* HF model, failing with a 401 with no token configured at all -- neither had ever been exercised through Docker before. `HF_TOKEN` is substituted from a local `.env` (gitignored, Compose auto-loads it) rather than hardcoded, so the token is never committed |
+| `stable-audio/app.py` writes WAV via the stdlib `wave` module instead of `torchaudio.save` | a real request against a real GPU reached the save step and failed: recent `torchaudio` delegates WAV encoding to an optional `torchcodec` backend, which itself needs system-level FFmpeg shared libraries the image doesn't have (`libavutil.so.56: cannot open shared object file`). Chasing that further (apt packages, matching FFmpeg versions to what `torchcodec` was built against) was real dependency-whack-a-mole for a feature the generation logic itself doesn't need. WAV is simple enough not to need a library at all -- convert the output tensor to int16 PCM and write it directly. Verified the actual output, not just that the request returned 200: parsed the resulting file with `wave` (stereo, 44.1kHz, exactly the requested duration) and checked the raw samples weren't silence (full dynamic range, 95% non-zero) |
+| `numpy` deliberately left unpinned in `stable-audio/pyproject.toml` despite being imported directly in `app.py` | adding an explicit `numpy>=1.26.0,<3` produced a real `pip` `ResolutionImpossible`: `stable-audio-tools`'s own dependency chain (`laion-clap`) pins an exact `numpy==1.23.5`, and a second, looser constraint on top was unsatisfiable. `numpy` was already guaranteed present transitively via `torch`/`stable-audio-tools`, so the explicit pin added a real conflict for zero benefit |
 | Image generation built against Gemini's native image models first, then fully reverted in favor of local SDXL (2026-07-29) | Researched current (2026) pricing/quality before choosing: hosted frontier models (Imagen 4, Gemini's "Nano Banana") are rated meaningfully ahead of local SDXL on photorealism, and per-image cost (~$0.03-0.07) looked trivial for personal use. Built a `generation/` package against `google-genai`'s Interactions API (`client.aio.interactions.create`, not `generate_content` -- verified this directly via SDK introspection after two doc-summary fetches gave inconsistent/partially-hallucinated answers about the API shape). The integration was code-complete and passed all mocked tests, but a real request against a real key failed with a 429: new Google AI Studio accounts require a non-refundable minimum $10 prepay before any paid call succeeds at all -- a policy effective 2026-03-23, discoverable only by actually trying to generate an image, not from any pricing page read beforehand. Vertex AI (standard GCP postpaid billing, no forced prepay) was identified as a workaround but needs a GCP project/billing account and a different auth flow (service credentials, not a bare API key) -- more setup than the user wanted to take on. Reverted to this section's own originally-planned fallback: local SDXL, an isolated service. The entire `generation/` package, `GEMINI_API_KEY` config, and `google-genai` dependency were removed, not just disabled -- half of a false start left in place is worse than a clean revert. See `docs/experiments/2026-07-29-image-generation-backend-choice.md` for the full account of both attempts |
-| `image-generation/`'s `POST /generate` returns `image/png`, chosen over the `image/jpeg`-only quirk hit with the Gemini attempt | that constraint was specific to Gemini's Interactions API (`response_format.mime_type` rejected `'image/png'` outright, confirmed via a real 400 response) -- it doesn't apply to a local `diffusers` pipeline, which has no such restriction and outputs a `PIL.Image` that can be saved as PNG directly, avoiding jpeg's lossy compression for no reason once the constraint that required it was gone |
-| `image-generation/` loads `madebyollin/sdxl-vae-fp16-fix` instead of SDXL's own bundled VAE, plus `enable_vae_slicing()` | found via a real crash from real use, not assumed: the diffusion loop completed (30/30 steps) but decoding the final latents into pixels failed with `CUDA error: out of memory`. Root cause: SDXL's own VAE is NaN-unstable in fp16, so `diffusers` silently upcasts it to float32 to compensate -- doubling the VAE's memory footprint at exactly the moment it decodes a full 1024x1024 image, on an 8GB card already using most of its VRAM for the UNet+text encoders. The fp16-fix VAE is numerically stable in fp16 and never needs that upcast. Slicing is a free, independent second safety margin on top. Re-verified against the exact prompt/settings that had OOM'd before -- succeeded cleanly afterward |
+| `sdxl/`'s `POST /generate` returns `image/png`, chosen over the `image/jpeg`-only quirk hit with the Gemini attempt | that constraint was specific to Gemini's Interactions API (`response_format.mime_type` rejected `'image/png'` outright, confirmed via a real 400 response) -- it doesn't apply to a local `diffusers` pipeline, which has no such restriction and outputs a `PIL.Image` that can be saved as PNG directly, avoiding jpeg's lossy compression for no reason once the constraint that required it was gone |
+| `sdxl/` loads `madebyollin/sdxl-vae-fp16-fix` instead of SDXL's own bundled VAE, plus `enable_vae_slicing()` | found via a real crash from real use, not assumed: the diffusion loop completed (30/30 steps) but decoding the final latents into pixels failed with `CUDA error: out of memory`. Root cause: SDXL's own VAE is NaN-unstable in fp16, so `diffusers` silently upcasts it to float32 to compensate -- doubling the VAE's memory footprint at exactly the moment it decodes a full 1024x1024 image, on an 8GB card already using most of its VRAM for the UNet+text encoders. The fp16-fix VAE is numerically stable in fp16 and never needs that upcast. Slicing is a free, independent second safety margin on top. Re-verified against the exact prompt/settings that had OOM'd before -- succeeded cleanly afterward |
 | `server/ui.py`'s seven-tab page ported into `frontend/` (2026-08-14) | the "revisit only if the UI outgrows a single page" trigger this document set for itself in §5.5 was met: seven tabs, three feature-gated, one asset picker reused six times, a Web Audio waveform editor, and per-tab polling plus a save-to-library flow. The scaffold's stack was already pinned (React 19 / Vite / TanStack Router + Query / Tailwind v4 / shadcn conventions / generated `@hey-api` client / Biome / Playwright) -- the port neither chose nor re-litigated it. Behaviour is 1:1; every call goes through the generated SDK, so the pre-commit codegen hook keeps the client honest against `src/server/`. `ui.py` is left in place and still served at `GET /` -- deleting it, and serving the built SPA in production, are separate calls |
 | Every frontend route namespaced under `/ui`, with `/` redirecting there | `server.app:app` serves its routes unprefixed (no `/api` base), so it already owns top-level paths including `/library` and `/assemble`; a client-side route on either name is indistinguishable from the API path it shadows. Found by a Playwright test navigating to `/library` and getting JSON. Filtering the dev proxy on the `Accept` header would separate navigations from SDK calls, but would also break the Library tab's plain download links for non-previewable assets -- those are navigations to an API path, and would start serving the SPA instead of the file. Namespacing the app leaves the API's URL space untouched and needs no heuristics |
 | `server/ui.py` deleted; `GET /` serves `frontend/dist` (2026-08-14) | the port above made it dead weight -- two UIs implementing the same seven tabs, one of them no longer the one being changed. Served through ordinary routes rather than `app.mount(StaticFiles(...))`: a mount resolves its directory at import time (the "config frozen at import" pattern `config.py` exists to escape) and can't be overridden in tests. The SPA fallback is scoped to `/ui`, never the root, so it can't shadow `/library`/`/assemble`/`/jobs`. A missing bundle returns a 503 page explaining how to build it while every other route keeps working -- the same degrade rule the optional services follow, applied to the fact that a bundle, unlike a Python string, can genuinely be absent |
@@ -1157,7 +1157,7 @@ Decisions already made, with reasoning — so they aren't accidentally relitigat
 1. *Would this make sense if the API didn't exist?* No → `src/server/`. Yes → continue.
 2. *Does the core need it to animate an image/video?* No → sibling directory (under `src/` if it's
    part of this distribution and needs installing, e.g. `src/server/`; a top-level directory if it's
-   an independently-versioned project, e.g. `machine-learning/`). Yes → `src/cinemagraph/`.
+   an independently-versioned project, e.g. `clipseg/`). Yes → `src/cinemagraph/`.
 3. *Torch-class dependencies?* Yes → own project + container. No → extra on the root pyproject.
 
 ## 8. Reference projects
@@ -1165,7 +1165,7 @@ Decisions already made, with reasoning — so they aren't accidentally relitigat
 | Project | What we take from it |
 |---|---|
 | [ComfyUI](https://github.com/comfyanonymous/ComfyUI) | registry/plugin extensibility as the growth mechanism; reproducible pipelines as data |
-| [Immich](https://github.com/immich-app/immich) | core + `machine-learning/` service split, naming, compose topology, hash-based asset handling |
+| [Immich](https://github.com/immich-app/immich) | core + `clipseg/` service split, naming, compose topology, hash-based asset handling |
 | [InvokeAI](https://github.com/invoke-ai/InvokeAI) | the counter-model: polished fixed UI vs composable graph — we lean ComfyUI-ward (composability over polish) |
 | [Hydrus](https://hydrusnetwork.github.io/hydrus/) | SQLite + content-addressed, tag-based local media library design |
 | Hynek Schlawack's uv series | packaging/layout/entry-point discipline (already applied) |

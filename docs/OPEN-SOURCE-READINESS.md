@@ -70,7 +70,7 @@ prerequisite for W2 having anything to check against.
 
 - **`.env.example`**, committed (`.env` itself stays gitignored). Every variable with a comment
   and, where relevant, a URL:
-  - `HF_TOKEN` — required for `sound-effects`; link straight to the license-acceptance page.
+  - `HF_TOKEN` — required for `stable-audio`; link straight to the license-acceptance page.
   - `GEMINI_API_KEY` — optional; enables the `gemini` image and `lyria3` music backends.
   - `MODEL_TTL`, `BUSY_TIMEOUT` — model lifecycle, defaults documented.
   - `CINEMAGRAPH_DATA_DIR`, `CINEMAGRAPH_LIBRARY_DIR`, `CINEMAGRAPH_FRONTEND_DIR`.
@@ -382,7 +382,7 @@ Taken 2026-08-21. Recorded here so W3 and the README don't relitigate them.
    personal creative tool, and it deters some corporate users outright. **Applied.**
 2. **GHCR owner: `glb99`**, the author's personal account. Repo is
    <https://github.com/glb99/cinemagraph>, now set as `origin`. Images:
-   `ghcr.io/glb99/cinemagraph-core`, `-machine-learning`, `-sound-effects`, `-image-generation` —
+   `ghcr.io/glb99/cinemagraph-core`, `-clipseg`, `-stable-audio`, `-sdxl` —
    one prefix so they sort together. An org for a solo project is ceremony, and GHCR packages can
    be transferred later if that changes. **Resolved.**
 3. **First release publishes `core` only.** The satellites are exactly where the CI disk risk

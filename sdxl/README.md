@@ -1,4 +1,4 @@
-# image-generation
+# sdxl
 
 Isolated FastAPI service wrapping [Stable Diffusion XL](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0)
 (via [`diffusers`](https://github.com/huggingface/diffusers)) for text-prompted image
@@ -6,7 +6,7 @@ generation — the model backing `cinemagraph`'s `POST /generate/image`.
 
 ## Why a separate service
 
-Same reasoning as `machine-learning/`/`sound-effects/` (see `docs/DESIGN.md` §3.2/§5.7/§5.2):
+Same reasoning as `clipseg/`/`stable-audio/` (see `docs/DESIGN.md` §3.2/§5.7/§5.2):
 `torch`/`diffusers` are multi-GB dependencies with no business in the core `cinemagraph`
 image, and generating an input image isn't part of what `cinemagraph` (the animate-a-photo
 library) does — it's a separate capability that happens to feed the same pipeline.
@@ -24,7 +24,7 @@ hosted route. See `docs/experiments/` for the full account of both attempts.
 ## Running it
 
 ```bash
-cd image-generation
+cd sdxl
 uv run uvicorn app:app --port 8005
 ```
 
@@ -34,7 +34,7 @@ project/lockfile per the isolation-boundary rule (see `docs/DESIGN.md` §3.2/§7
 `pip install . && uvicorn app:app --port 8005` works too if you'd rather manage the venv
 yourself.
 
-Or via Docker Compose from the repo root: `docker compose --profile image up image-generation`.
+Or via Docker Compose from the repo root: `docker compose --profile sdxl up sdxl`.
 
 First request (or startup, since the model loads eagerly) downloads several GB of weights from the
 Hugging Face Hub — cached afterward (`HF_HOME`/`/cache` volume in the Dockerfile/compose entry).

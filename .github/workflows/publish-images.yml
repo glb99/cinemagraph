@@ -98,8 +98,8 @@ jobs:
 
           docker rm -f smoke
 
-# The three satellite images (machine-learning, sound-effects,
-# image-generation) are deliberately NOT published here yet -- see decision 3 in
+# The three satellite images (clipseg, stable-audio,
+# sdxl) are deliberately NOT published here yet -- see decision 3 in
 # docs/OPEN-SOURCE-READINESS.md. They are multi-GB CUDA/torch builds and GitHub's
 # standard runners ship roughly 14GB of free disk, so whether they build here at
 # all is an open question that shouldn't gate the first release. Until it's

@@ -49,8 +49,8 @@ tiers (`docs/DESIGN.md` §3.2): a core dependency, an optional extra in the same
 sibling module, or a fully isolated service with its own pyproject, lockfile, and container. Torch-
 class dependencies are always the last one.
 
-**2. The isolated services never share code with each other.** `machine-learning/`,
-`sound-effects/`, and `image-generation/` each duplicate their model-lifecycle logic on purpose
+**2. The isolated services never share code with each other.** `clipseg/`,
+`stable-audio/`, and `sdxl/` each duplicate their model-lifecycle logic on purpose
 (`docs/DESIGN.md` §3.3). It looks like copy-paste because it is. Sharing it would reintroduce
 exactly the coupling that isolating them prevents, and the shared surface is a few dozen lines. The
 one exception is `src/server/_external_service.py`, which is safe precisely because it's *client*
@@ -70,7 +70,7 @@ must be possible to run the whole application with it absent and notice nothing 
   without an HTTP round-trip.
 - `src/asset_library/`, `src/assembly/`, `src/generation/` — cross-cutting siblings, deliberately
   not submodules of the core.
-- `machine-learning/`, `sound-effects/`, `image-generation/` — isolated services. Each has its own
+- `clipseg/`, `stable-audio/`, `sdxl/` — isolated services. Each has its own
   README describing its contract.
 - `frontend/src/client/` — **generated, never hand-edited.** A pre-commit hook regenerates it from
   the live OpenAPI schema whenever `src/server/` changes.

@@ -45,8 +45,8 @@ helpers, both of which degrade to a clean 503/false rather than erroring
 whenever the service isn't configured or isn't reachable, checked fresh on
 every request:
 
-- /mask/semantic (routers/generation.py) proxies to the machine-learning/
-  CLIPSeg service (ML_SERVICE_URL). POST /render/photo's mask_prompt field
+- /mask/semantic (routers/generation.py) proxies to the clipseg/
+  CLIPSeg service (CLIPSEG_URL). POST /render/photo's mask_prompt field
   chains that same segmentation straight into a render.
 - /generate/music proxies to an ACE-Step API server (ACESTEP_URL) -- that
   one's a real job-queue API (release_task -> poll query_result -> download
@@ -55,14 +55,14 @@ every request:
   status-tracking infrastructure: "poll a remote job queue and download the
   result" turned out to fit the same Job abstraction already built for
   local renders.
-- /generate/sound-effect proxies to the sound-effects/ service
-  (SOUND_EFFECTS_URL) -- unlike ACE-Step, that service's own /generate call
+- /generate/sound-effect proxies to the stable-audio/ service
+  (STABLE_AUDIO_URL) -- unlike ACE-Step, that service's own /generate call
   is synchronous (one request, one response with the finished audio), but
   it still runs as a background job since generation genuinely takes tens of
   seconds to minutes and the caller shouldn't hold the connection open.
 - /generate/image proxies to an ImageGenerator adapter (generation_ports.py/
   generation_adapters.py), defaulting to SDXLAdapter (local SDXL,
-  IMAGE_GENERATION_URL) -- same synchronous-call shape as
+  SDXL_URL) -- same synchronous-call shape as
   /generate/sound-effect. A hosted API (Gemini's native image models) was
   tried first and reverted: new Google AI Studio accounts require a
   non-refundable minimum prepay to use it at all, found only by actually

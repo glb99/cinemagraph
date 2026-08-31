@@ -163,7 +163,7 @@ def test_capabilities_without_optional_services_configured(api_client):
         "services": [
             {
                 "name": "Semantic masking",
-                "env_var": "ML_SERVICE_URL",
+                "env_var": "CLIPSEG_URL",
                 "configured": False,
                 "reachable": False,
                 "health": None,
@@ -177,14 +177,14 @@ def test_capabilities_without_optional_services_configured(api_client):
             },
             {
                 "name": "Sound effect generation",
-                "env_var": "SOUND_EFFECTS_URL",
+                "env_var": "STABLE_AUDIO_URL",
                 "configured": False,
                 "reachable": False,
                 "health": None,
             },
             {
                 "name": "Image generation",
-                "env_var": "IMAGE_GENERATION_URL",
+                "env_var": "SDXL_URL",
                 "configured": False,
                 "reachable": False,
                 "health": None,
@@ -239,7 +239,7 @@ def test_capabilities_surfaces_a_wedged_satellites_health(
     from server import _external_service
 
     async def fake_probe(service, _health_path="/health", _timeout=2.0):
-        if service.env_var != "IMAGE_GENERATION_URL":
+        if service.env_var != "SDXL_URL":
             return _external_service.ServiceProbe(configured=False, reachable=False)
         return _external_service.ServiceProbe(
             configured=True,
@@ -252,7 +252,7 @@ def test_capabilities_surfaces_a_wedged_satellites_health(
         data_dir=tmp_path / "data"
     )
     body = api_client.get("/capabilities").json()
-    image = next(s for s in body["services"] if s["env_var"] == "IMAGE_GENERATION_URL")
+    image = next(s for s in body["services"] if s["env_var"] == "SDXL_URL")
     assert image["reachable"] is False
     assert image["health"]["status"] == "stuck"
     assert image["health"]["inflight_seconds"] == 1500.0
@@ -696,7 +696,7 @@ def test_generate_music_save_flow(api_client):
 
 def test_generate_sound_effect_without_service_configured_reports_job_error(api_client):
     """Same shape as the music-generation test above -- see that test's
-    docstring. Validated for real against a live sound-effects/ instance
+    docstring. Validated for real against a live stable-audio/ instance
     outside the test suite (GPU required, not available in CI); see
     docs/experiments/."""
     resp = api_client.post(
@@ -707,13 +707,13 @@ def test_generate_sound_effect_without_service_configured_reports_job_error(api_
 
     status = api_client.get(f"/jobs/{job_id}").json()
     assert status["status"] == "error", status
-    assert "SOUND_EFFECTS_URL" in status["error"]
+    assert "STABLE_AUDIO_URL" in status["error"]
 
 
 def test_generate_image_without_service_configured_reports_job_error(api_client):
     """Same shape as the other two "not configured" tests above -- proxies
-    to the local image-generation/ service (SDXL), degrading the same way
-    when IMAGE_GENERATION_URL isn't configured."""
+    to the local sdxl/ service (SDXL), degrading the same way
+    when SDXL_URL isn't configured."""
     resp = api_client.post(
         "/generate/image", data={"prompt": "a lofi bedroom at sunset"}
     )
@@ -722,7 +722,7 @@ def test_generate_image_without_service_configured_reports_job_error(api_client)
 
     status = api_client.get(f"/jobs/{job_id}").json()
     assert status["status"] == "error", status
-    assert "IMAGE_GENERATION_URL" in status["error"]
+    assert "SDXL_URL" in status["error"]
 
 
 def test_generate_image_rejects_unknown_model(api_client):

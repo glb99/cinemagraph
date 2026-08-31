@@ -30,7 +30,7 @@ export const IMAGE_ENGINES: EngineDef[] = [
     label: "SDXL",
     where: "local",
     cost: "Free · a GPU render, ~30s · holds ~7 GB of VRAM",
-    envVar: "IMAGE_GENERATION_URL",
+    envVar: "SDXL_URL",
   },
   {
     id: "gemini",

@@ -390,7 +390,7 @@ wheels = [
 ]
 
 [[package]]
-name = "image-generation-service"
+name = "sdxl-service"
 version = "0"
 source = { editable = "." }
 dependencies = [

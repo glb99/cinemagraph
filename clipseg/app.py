@@ -4,12 +4,12 @@ semantic masking.
 Same reason this exists as a service rather than a call-per-shell-out: the
 model stays resident *between* requests instead of paying the
 checkpoint-load / device-init cost on every one. See
-machine-learning/README.md for the /segment contract this implements and
+clipseg/README.md for the /segment contract this implements and
 why CLIPSeg is loaded through transformers rather than the timojl/clipseg
 repo directly (the latter isn't a real PyPI package).
 
 Residency is bounded by an idle TTL rather than lasting forever, matching
-the other satellites (see image-generation/app.py's docstring for the
+the other satellites (see sdxl/app.py's docstring for the
 measured VRAM/RAM numbers that forced it). CLIPSeg is by far the smallest
 of them -- a few hundred MB, and it currently runs on CPU here since this
 service's Dockerfile installs the CPU torch wheel -- so the TTL matters
@@ -61,7 +61,7 @@ BUSY_TIMEOUT = int(os.environ.get("BUSY_TIMEOUT", "1200"))
 # It must never block indefinitely -- that was the original bug.
 LOCK_ACQUIRE_TIMEOUT = 5.0
 
-app = FastAPI(title="machine-learning service")
+app = FastAPI(title="clipseg service")
 
 _model = None
 _processor = None
@@ -249,7 +249,7 @@ def _run_segment(image_bytes: bytes, prompt: str) -> bytes:
 @app.post("/segment")
 async def segment(image: UploadFile = File(...), prompt: str = Form(...)):
     """Inference is pushed off the event loop with asyncio.to_thread -- same
-    reasoning as image-generation/app.py's /generate (docs/DESIGN.md sec
+    reasoning as sdxl/app.py's /generate (docs/DESIGN.md sec
     3.7): a synchronous torch call inside an async def blocks this whole
     process, including /health, for its full duration. Cheap here (CLIPSeg
     is small) but required for the idle reaper to be able to run at all

@@ -1,4 +1,4 @@
-# machine-learning
+# clipseg
 
 Isolated FastAPI service wrapping [CLIPSeg](https://huggingface.co/CIDAS/clipseg-rd64-refined)
 (via [`transformers`](https://huggingface.co/docs/transformers/model_doc/clipseg)) for
@@ -23,7 +23,7 @@ packages are declared. Keeping it as a separate container means:
   masking.
 - The core API works standalone with this feature simply reporting as unavailable
   (`GET /capabilities` → `{"semantic_mask": false}`, `POST /mask/semantic` → `503`) whenever
-  `ML_SERVICE_URL` is unset or the service isn't reachable — checked at request time, never at
+  `CLIPSEG_URL` is unset or the service isn't reachable — checked at request time, never at
   startup.
 - The heavy dependency only needs installing/updating/patched for CVEs on machines actually
   running this feature.
@@ -35,7 +35,7 @@ rather than the `timojl/clipseg` repo directly — the latter isn't a real PyPI 
 ## Running it
 
 ```bash
-cd machine-learning
+cd clipseg
 uv run uvicorn app:app --port 8004
 ```
 
@@ -45,7 +45,7 @@ project/lockfile per the isolation-boundary rule (see `docs/DESIGN.md` §3.2/§7
 `pip install . && uvicorn app:app --port 8004` works too if you'd rather manage the venv
 yourself.
 
-Or via Docker Compose from the repo root: `docker compose --profile ml up machine-learning`.
+Or via Docker Compose from the repo root: `docker compose --profile clipseg up clipseg`.
 
 First request (or startup, if `PRELOAD=1`) downloads the CLIPSeg weights from
 the Hugging Face Hub — cached afterward (`HF_HOME`/`/cache` volume in the Dockerfile/compose
@@ -117,6 +117,6 @@ venv which already had `torch`/`transformers` installed): `GET /health` → `{"s
 "device": "cuda"}`; `POST /segment` on `examples/test_photo.jpg` with `prompt=sky` → real 200,
 a 480x320 8-bit grayscale PNG (matching the input's dimensions exactly), pixel values spanning
 0–229 (not blank/degenerate). Also validated the full chain through `cinemagraph`'s own
-`POST /mask/semantic` with `ML_SERVICE_URL` pointed at the running service → `GET /capabilities`
+`POST /mask/semantic` with `CLIPSEG_URL` pointed at the running service → `GET /capabilities`
 correctly flipped `semantic_mask` to `true` → the identical PNG bytes came back through the
 proxy. See `docs/experiments/2026-07-27-audio-model-serving-research.md` for details.

@@ -68,7 +68,7 @@ def _require_gemini_key(settings: Settings) -> str:
 
 
 class SDXLAdapter:
-    """Talks to image-generation/ (local Stable Diffusion XL)."""
+    """Talks to sdxl/ (local Stable Diffusion XL)."""
 
     def __init__(self, settings: Settings, call_service=call_optional_service):
         self._settings = settings
@@ -82,7 +82,7 @@ class SDXLAdapter:
         reference_image_filename: str = "reference.png",
         strength: float = 0.6,
     ) -> bytes:
-        """`reference_image_bytes`, when given, switches image-generation/
+        """`reference_image_bytes`, when given, switches sdxl/
         into img2img mode (StableDiffusionXLImg2ImgPipeline.from_pipe) --
         `strength` (0=stay close to the reference, 1=ignore it) only matters
         in that mode. Always sent as multipart/form-data, matching the
@@ -367,7 +367,7 @@ class Lyria3Adapter:
 
 
 class StableAudioAdapter:
-    """Talks to sound-effects/ (local Stable Audio Open). Unlike
+    """Talks to stable-audio/ (local Stable Audio Open). Unlike
     ACEStepAdapter's queue, that service answers in one synchronous call.
     """
 

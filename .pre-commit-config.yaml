@@ -1,7 +1,7 @@
-# machine-learning/, sound-effects/, image-generation/ are independent projects
+# clipseg/, stable-audio/, sdxl/ are independent projects
 # (own pyproject.toml, own Python version constraints -- see CLAUDE.md) living
 # inside this repo; none of these hooks should reformat/lint their code.
-exclude: ^(machine-learning|sound-effects|image-generation)/
+exclude: ^(clipseg|stable-audio|sdxl)/
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks

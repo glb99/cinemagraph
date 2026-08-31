@@ -42,7 +42,7 @@ async def test_sdxl_adapter_sends_plain_prompt_as_json_free_multipart():
         return _Resp()
 
     adapter = SDXLAdapter(
-        Settings(image_generation_url="http://img.invalid"), call_service=fake_call
+        Settings(sdxl_url="http://img.invalid"), call_service=fake_call
     )
     result = await adapter.generate("a lofi bedroom at sunset")
 
@@ -67,7 +67,7 @@ async def test_sdxl_adapter_switches_to_img2img_when_reference_bytes_given():
         return _Resp()
 
     adapter = SDXLAdapter(
-        Settings(image_generation_url="http://img.invalid"), call_service=fake_call
+        Settings(sdxl_url="http://img.invalid"), call_service=fake_call
     )
     await adapter.generate(
         "a lofi bedroom at sunset",
@@ -238,7 +238,7 @@ async def test_stable_audio_adapter_sends_prompt_and_duration():
         return _Resp()
 
     adapter = StableAudioAdapter(
-        Settings(sound_effects_url="http://sfx.invalid"), call_service=fake_call
+        Settings(stable_audio_url="http://sfx.invalid"), call_service=fake_call
     )
     result = await adapter.generate("gentle wind chimes", duration=8.0)
 

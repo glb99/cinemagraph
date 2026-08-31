@@ -1,4 +1,4 @@
-# sound-effects
+# stable-audio
 
 Isolated FastAPI service wrapping [Stable Audio Open](https://huggingface.co/stabilityai/stable-audio-open-1.0)
 (via [`stable-audio-tools`](https://github.com/Stability-AI/stable-audio-tools)) for text-prompted
@@ -12,7 +12,7 @@ the model once at startup instead of once per call.
 
 ## Why a separate service
 
-Same reasoning as `machine-learning/` (see `docs/DESIGN.md` §3.2/§5.7): `torch`/`stable-audio-tools`
+Same reasoning as `clipseg/` (see `docs/DESIGN.md` §3.2/§5.7): `torch`/`stable-audio-tools`
 are multi-GB dependencies with no business in the core `cinemagraph` image, and text-to-audio
 generation isn't part of what `cinemagraph` (the animate-a-photo library) does — it's a separate
 capability that happens to serve the same ambient-video goal.
@@ -20,7 +20,7 @@ capability that happens to serve the same ambient-video goal.
 ## Running it
 
 ```bash
-cd sound-effects
+cd stable-audio
 uv run uvicorn app:app --port 8003
 ```
 
@@ -30,7 +30,7 @@ project/lockfile per the isolation-boundary rule (see `docs/DESIGN.md` §3.2/§7
 `pip install . && uvicorn app:app --port 8003` works too if you'd rather manage the venv
 yourself.
 
-Or via Docker Compose from the repo root: `docker compose --profile audio up sound-effects`.
+Or via Docker Compose from the repo root: `docker compose --profile stable-audio up stable-audio`.
 
 First request (or startup, since the model loads eagerly) downloads ~5GB of weights from the
 Hugging Face Hub — cached afterward (`HF_HOME`/`/cache` volume in the Dockerfile/compose entry).

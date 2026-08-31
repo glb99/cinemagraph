@@ -54,10 +54,10 @@ services:
       # these only apply if you're running them yourself -- from a source
       # checkout, or on another machine. host.docker.internal is Docker
       # Desktop's route from a container back to the host.
-      # - ML_SERVICE_URL=http://host.docker.internal:8004
+      # - CLIPSEG_URL=http://host.docker.internal:8004
       # - ACESTEP_URL=http://host.docker.internal:8001
-      # - SOUND_EFFECTS_URL=http://host.docker.internal:8003
-      # - IMAGE_GENERATION_URL=http://host.docker.internal:8005
+      # - STABLE_AUDIO_URL=http://host.docker.internal:8003
+      # - SDXL_URL=http://host.docker.internal:8005
 
 # The GPU satellites (semantic masking, image generation, music, sound effects)
 # are not in this file, because their images aren't published yet -- see
@@ -67,5 +67,5 @@ services:
 # generation if you supply a key.
 #
 # To run the GPU services today, clone the repo and use docker-compose.yml with
-# the matching profile (--profile image / audio / ml), which builds them
-# locally.
+# the matching profile (--profile sdxl / stable-audio / clipseg / acestep),
+# which builds them locally.

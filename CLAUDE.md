@@ -28,7 +28,7 @@ default and never part of a real install's metadata. `server` and `generation` a
 `generation` is `src/generation/`'s own extra (sec 3.2's "light sibling module" tier: a thin
 `google-genai` API client, not a multi-GB local model) — kept separate from `server` so a
 deployment that only wants the self-hosted backends (SDXL/ACE-Step/Stable Audio) never pulls it
-in. There used to also be an `ml` extra (torch/transformers) here, predating `machine-learning/`
+in. There used to also be an `ml` extra (torch/transformers) here, predating `clipseg/`
 becoming its own standalone project with its own `pyproject.toml`/deps; removed once confirmed
 dead (nothing in `cinemagraph` or `server` ever imported torch/transformers, and the root
 `Dockerfile` explicitly excluded it from every build).
@@ -86,7 +86,8 @@ just doctor       # what's installed, running, reachable, and free right now
 just api          # the API locally on :8000 (PORT=8010 to move it)
 just ui           # Vite dev server on :5173, proxying to the API
 just gpu-image    # SDXL + CLIPSeg in Docker; stops the audio satellites first
-just gpu-audio    # ACE-Step + Stable Audio; stops image-generation first
+just gpu-audio    # ACE-Step + Stable Audio; stops sdxl first
+just up-all       # every satellite container up at once, no model loaded yet
 just hosted       # every feature via Gemini/Lyria 3, no GPU at all
 ```
 
@@ -310,18 +311,18 @@ job errors rather than falling back to an unmasked render if the ML service is u
 
 Three more routes are optional-external-service seams, all using `_external_service.py`:
 
-- **`POST /mask/semantic`** — proxies to `machine-learning/`, a small FastAPI service **this project
+- **`POST /mask/semantic`** — proxies to `clipseg/`, a small FastAPI service **this project
   owns and built** wrapping CLIPSeg (loaded via `transformers`, not the `timojl/clipseg` repo — that
   one isn't a real PyPI package) — see that directory's own README for its contract and how to run it.
-  Directory named to match [Immich](https://github.com/immich-app/immich/tree/main/machine-learning)'s
-  convention for the same core-app-plus-optional-ML-service split. Env var `ML_SERVICE_URL`. Response
+  Directory named after the model it wraps, matching [Immich](https://github.com/immich-app/immich/tree/main/machine-learning)'s
+  convention for the same core-app-plus-optional-ML-service split. Env var `CLIPSEG_URL`. Response
   is proxied through as raw `image/png` bytes, same as the request came back from the service.
 - **`POST /generate/music`** — proxies to a `MusicGenerator` adapter (`server/generation_ports.py`/
   `generation_adapters.py`, see §3.6), currently just `ACEStepAdapter` against an
   [ACE-Step](https://github.com/ace-step/ACE-Step) API server. Env var `ACESTEP_URL`. ACE-Step
   already ships its own FastAPI server and a published image (`ghcr.io/ace-step/ace-step-1.5:latest`,
-  see `docker-compose.yml`'s `acestep` service, gated behind `--profile audio` like
-  `sound-effects`/`image-generation`) — there is no wrapper for this project to write, only a client.
+  see `docker-compose.yml`'s `acestep` service, gated behind its own `--profile acestep` (each
+  satellite has its own profile) — there is no wrapper for this project to write, only a client.
   That client is more involved than `/mask/semantic`'s single proxied call because ACE-Step's own API
   is itself an async job queue (`POST /release_task` → poll `POST /query_result` → `GET /v1/audio`):
   `ACEStepAdapter.generate()` drives that queue to completion inside *our* `BackgroundTasks` job
@@ -337,9 +338,9 @@ Three more routes are optional-external-service seams, all using `_external_serv
   *lyrics actually submitted* by the caller, not this internal marker substitution — kept as the
   adapter's own concern precisely so that distinction holds.
 - **`POST /generate/sound-effect`** — proxies to a `SoundEffectGenerator` adapter, currently just
-  `StableAudioAdapter` against `sound-effects/`, a small FastAPI service **this project owns and
+  `StableAudioAdapter` against `stable-audio/`, a small FastAPI service **this project owns and
   built** (unlike ACE-Step) wrapping Stable Audio Open — see that directory's own README for its
-  contract and how to run it. Env var `SOUND_EFFECTS_URL`. Unlike ACE-Step's job queue, that service's
+  contract and how to run it. Env var `STABLE_AUDIO_URL`. Unlike ACE-Step's job queue, that service's
   own `POST /generate` is a single synchronous call; `run_sound_effect_job` still runs it as a
   background job here purely because generation takes real time (tens of seconds to a couple
   minutes) and the HTTP connection shouldn't be held open for it. Validated end-to-end against a real
@@ -348,9 +349,9 @@ Three more routes are optional-external-service seams, all using `_external_serv
 - **`POST /generate/image`** — proxies to one of two registered `ImageGenerator` adapters
   (`server/generation_ports.py`/`generation_adapters.py`/`generation_registry.py`, see
   `docs/DESIGN.md` sec 3.6), chosen per request via an optional `model` field (default `sdxl`):
-  - `sdxl` — `image-generation/`, a small FastAPI service **this project owns and built**
+  - `sdxl` — `sdxl/`, a small FastAPI service **this project owns and built**
     wrapping Stable Diffusion XL (`diffusers`), same shape as `/generate/sound-effect` (env var
-    `IMAGE_GENERATION_URL`, single synchronous `POST /generate` call, still run as a background
+    `SDXL_URL`, single synchronous `POST /generate` call, still run as a background
     job here for the same reason). Accepts an optional `reference_image` upload + `strength` for
     img2img (generate conditioned on a photo instead of pure text) — best-effort under
     heavy/rapid use on this project's 8GB GPU (real, accepted VRAM tradeoff, not a bug still
@@ -369,7 +370,7 @@ Three more routes are optional-external-service seams, all using `_external_serv
 
   `GET /capabilities`'s own `image_generation` bool is `true` if *either* SDXL health-checks or
   Gemini is configured — the `/capabilities` under-reporting bug once open here (an
-  `image-generation/`'s blocked event loop, unrelated to this port work) was root-caused and
+  `sdxl/`'s blocked event loop, unrelated to this port work) was root-caused and
   fixed earlier — see `docs/experiments/2026-07-30-image-to-image-generation.md`'s follow-up
   section.
 

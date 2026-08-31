@@ -75,10 +75,10 @@ class Section:
 # duplicated rather than imported because that module needs pydantic, which
 # this package deliberately does not depend on (see the module docstring).
 SATELLITES = (
-    ("ML_SERVICE_URL", "semantic mask (CLIPSeg)", 8004),
+    ("CLIPSEG_URL", "semantic mask (CLIPSeg)", 8004),
     ("ACESTEP_URL", "music (ACE-Step)", 8001),
-    ("SOUND_EFFECTS_URL", "sound effects (Stable Audio)", 8003),
-    ("IMAGE_GENERATION_URL", "image (SDXL)", 8005),
+    ("STABLE_AUDIO_URL", "sound effects (Stable Audio)", 8003),
+    ("SDXL_URL", "image (SDXL)", 8005),
 )
 
 # Ports this project's own processes use, for the "what is already running"
@@ -88,9 +88,9 @@ KNOWN_PORTS = (
     (8000, "core API"),
     (5173, "frontend dev server"),
     (8001, "acestep"),
-    (8003, "sound-effects"),
-    (8004, "machine-learning"),
-    (8005, "image-generation"),
+    (8003, "stable-audio"),
+    (8004, "clipseg"),
+    (8005, "sdxl"),
 )
 
 

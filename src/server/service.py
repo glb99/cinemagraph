@@ -205,7 +205,7 @@ async def run_photo_semantic_mask_job(
     """Segment the photo by text prompt, then render using that mask.
 
     The chained equivalent of doing POST /mask/semantic by hand and feeding
-    the resulting PNG to a render as --mask. Works because the machine-learning
+    the resulting PNG to a render as --mask. Works because the clipseg
     service returns exactly the format cinemagraph.mask.load_mask() already
     expects (grayscale PNG, white = animate) -- no conversion step needed.
 
@@ -388,7 +388,7 @@ async def run_image_job(
 ) -> None:
     """Proxies to an ImageGenerator adapter (generation_ports.py) -- `model`
     selects which registered adapter to use ("sdxl" = local SDXL,
-    image-generation/; "gemini" = Google's hosted API, generation/), each
+    sdxl/; "gemini" = Google's hosted API, generation/), each
     with its own tradeoffs: SDXL is free and local but quality-gapped against
     frontier hosted models; Gemini needs a paid API key but has no local
     VRAM ceiling. See docs/experiments/ for the account of both, and

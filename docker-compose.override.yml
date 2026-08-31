@@ -24,7 +24,7 @@
 # .dockerignore's patterns (__pycache__/, *.pyc, etc.) apply automatically
 # to `ignore` here too -- Compose loads them as implicit ignore content.
 #
-# Only covers the `core` service. machine-learning/ and sound-effects/ are
+# Only covers the `core` service. clipseg/ and stable-audio/ are
 # edited far less often and carry heavy, slow-to-rebuild dependencies
 # (torch et al.) -- add an equivalent block there too if that changes.
 services:

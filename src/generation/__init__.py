@@ -2,7 +2,7 @@
 API-backend case)" row): a thin async client for Google's Gemini image
 generation API (the Interactions API, google-genai>=2.16). Deliberately not
 under cinemagraph/ (not part of "animate an existing image/video", sec 3.2's
-scope test) and not an isolated service like image-generation/ -- google-genai
+scope test) and not an isolated service like sdxl/ -- google-genai
 is a small HTTP client, not a multi-GB local model needing its own container,
 so this lives as its own root-pyproject extra instead ("generation", see
 pyproject.toml) alongside the same env everything else in src/ shares.

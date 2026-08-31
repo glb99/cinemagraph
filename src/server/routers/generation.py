@@ -37,9 +37,9 @@ async def semantic_mask(
     image: Annotated[UploadFile, File()],
     prompt: Annotated[str, Form()],
 ) -> Response:
-    """Proxies to the machine-learning (CLIPSeg) service. Returns a clean 503,
+    """Proxies to the clipseg (CLIPSeg) service. Returns a clean 503,
     not a 500, whenever that service isn't configured or isn't reachable --
-    see machine-learning/README.md for the /segment contract this proxies.
+    see clipseg/README.md for the /segment contract this proxies.
     """
     files = {"image": (image.filename, await image.read(), image.content_type)}
     resp = await call_optional_service(
@@ -168,7 +168,7 @@ async def generate_sound_effect(
     prompt: Annotated[str, Form()],
     duration: Annotated[float, Form()] = 10.0,
 ) -> JobResponse:
-    """Proxies to the sound-effects/ service (Stable Audio Open). Unlike
+    """Proxies to the stable-audio/ service (Stable Audio Open). Unlike
     ACE-Step, that service answers in one synchronous call -- still run as
     a background job here since generation takes real time and shouldn't
     block the HTTP connection.
@@ -199,7 +199,7 @@ async def generate_image(
     model: Annotated[str, Form()] = "sdxl",
 ) -> JobResponse:
     """Proxies to a registered ImageGenerator adapter (generation_ports.py) --
-    `model` picks which one ("sdxl" = local SDXL/image-generation/, "gemini"
+    `model` picks which one ("sdxl" = local SDXL/sdxl/, "gemini"
     = Google's hosted API/generation/, when GEMINI_API_KEY is configured).
     Same background-job shape as /generate/sound-effect either way --
     generation takes real time and shouldn't hold the HTTP connection open.

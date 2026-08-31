@@ -9,30 +9,30 @@ from server.config import Settings
 
 def test_defaults_when_nothing_configured(monkeypatch):
     monkeypatch.delenv("CINEMAGRAPH_DATA_DIR", raising=False)
-    monkeypatch.delenv("ML_SERVICE_URL", raising=False)
+    monkeypatch.delenv("CLIPSEG_URL", raising=False)
     monkeypatch.delenv("ACESTEP_URL", raising=False)
-    monkeypatch.delenv("SOUND_EFFECTS_URL", raising=False)
+    monkeypatch.delenv("STABLE_AUDIO_URL", raising=False)
 
     settings = Settings()
     assert settings.data_dir == Path("./data").resolve()
-    assert settings.ml_service_url is None
+    assert settings.clipseg_url is None
     assert settings.acestep_url is None
-    assert settings.sound_effects_url is None
+    assert settings.stable_audio_url is None
 
 
 def test_reads_the_established_env_var_names(monkeypatch):
     """Field names map to upper-cased env vars automatically, except
     data_dir, which keeps its CINEMAGRAPH_ prefix via an explicit alias."""
     monkeypatch.setenv("CINEMAGRAPH_DATA_DIR", "/tmp/somewhere")
-    monkeypatch.setenv("ML_SERVICE_URL", "http://ml.example")
+    monkeypatch.setenv("CLIPSEG_URL", "http://ml.example")
     monkeypatch.setenv("ACESTEP_URL", "http://acestep.example")
-    monkeypatch.setenv("SOUND_EFFECTS_URL", "http://sfx.example")
+    monkeypatch.setenv("STABLE_AUDIO_URL", "http://sfx.example")
 
     settings = Settings()
     assert settings.data_dir == Path("/tmp/somewhere").resolve()
-    assert settings.ml_service_url == "http://ml.example"
+    assert settings.clipseg_url == "http://ml.example"
     assert settings.acestep_url == "http://acestep.example"
-    assert settings.sound_effects_url == "http://sfx.example"
+    assert settings.stable_audio_url == "http://sfx.example"
 
 
 def test_constructor_kwargs_override_environment(monkeypatch):
@@ -53,7 +53,7 @@ def test_optional_service_bundles_url_name_and_env_var():
 
 
 def test_optional_service_reflects_unset_url():
-    settings = Settings(ml_service_url=None)
+    settings = Settings(clipseg_url=None)
     service = settings.semantic_mask_service
     assert service.url is None
-    assert service.env_var == "ML_SERVICE_URL"
+    assert service.env_var == "CLIPSEG_URL"

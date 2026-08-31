@@ -16,7 +16,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # machine-learning/, acestep, sound-effects/, image-generation/ are all
+      # clipseg/, acestep, stable-audio/, sdxl/ are all
       # GPU-oriented, profile-gated satellite services (see docker-compose.yml)
       # -- not part of a plain `docker compose up` and not buildable/runnable
       # on GH Actions' CPU-only runners. Only core+frontend are exercised here.

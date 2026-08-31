@@ -10,7 +10,7 @@ as a standalone script -- it is here, since this service has a real caller
 now: cinemagraph's own server/app.py POST /generate/sound-effect).
 
 Residency is bounded by an idle TTL rather than lasting forever, for the
-same measured reason as image-generation/app.py (see its docstring): this
+same measured reason as sdxl/app.py (see its docstring): this
 project's GPU is 8.19GB and its Docker VM has ~10GB of RAM, so any two of
 the torch satellites held resident at once OOM-kill something -- a real,
 repeated `Exited (137)` on this exact service, not a hypothetical. The
@@ -53,7 +53,7 @@ BUSY_TIMEOUT = int(os.environ.get("BUSY_TIMEOUT", "1200"))
 # It must never block indefinitely -- that was the original bug.
 LOCK_ACQUIRE_TIMEOUT = 5.0
 
-app = FastAPI(title="sound-effects service")
+app = FastAPI(title="stable-audio service")
 
 _model = None
 _model_config = None
@@ -274,7 +274,7 @@ async def generate(req: GenerateRequest):
     """The generation itself is pushed off the event loop with
     asyncio.to_thread. It used to run synchronously inside this async def --
     the same event-loop-blocking bug already found and fixed in
-    image-generation/app.py and documented in docs/DESIGN.md sec 3.7, which
+    sdxl/app.py and documented in docs/DESIGN.md sec 3.7, which
     made /health unanswerable for the whole duration of a generation and so
     made core's /capabilities intermittently report this service as down.
     It was never noticed here because nothing polled this service *during* a
@@ -293,7 +293,7 @@ async def generate(req: GenerateRequest):
         try:
             wav_bytes = await asyncio.to_thread(_run_generate, req)
             if DEVICE == "cuda":
-                # Mirrors image-generation's own post-request cache clear:
+                # Mirrors sdxl's own post-request cache clear:
                 # this GPU is tight enough that the caching allocator's
                 # freed-but-held blocks fragment across calls.
                 torch.cuda.empty_cache()

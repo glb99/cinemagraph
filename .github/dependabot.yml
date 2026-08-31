@@ -40,7 +40,7 @@ updates:
       interval: monthly
 
   - package-ecosystem: docker
-    directory: /machine-learning
+    directory: /clipseg
     schedule:
       interval: monthly
     # This service pins requires-python to ">=3.10,<3.13" because that's what
@@ -52,7 +52,7 @@ updates:
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
-    directory: /sound-effects
+    directory: /stable-audio
     schedule:
       interval: monthly
     # This service pins requires-python to ">=3.10,<3.13" because that's what
@@ -64,7 +64,7 @@ updates:
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
-    directory: /image-generation
+    directory: /sdxl
     schedule:
       interval: monthly
     # This service pins requires-python to ">=3.10,<3.13" because that's what

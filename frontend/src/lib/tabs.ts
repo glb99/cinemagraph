@@ -38,10 +38,10 @@ import type { CapabilitiesResponse } from "@/client";
  * would otherwise have no home here, and the Settings tab needs a command for
  * all four. The TABS entries below reference this rather than repeating it. */
 export const SERVICE_START_COMMANDS: Record<string, string> = {
-  ML_SERVICE_URL: "docker compose --profile ml up machine-learning",
-  ACESTEP_URL: "docker compose --profile audio up acestep",
-  SOUND_EFFECTS_URL: "docker compose --profile audio up sound-effects",
-  IMAGE_GENERATION_URL: "docker compose --profile image up image-generation",
+  CLIPSEG_URL: "docker compose --profile clipseg up clipseg",
+  ACESTEP_URL: "docker compose --profile acestep up acestep",
+  STABLE_AUDIO_URL: "docker compose --profile stable-audio up stable-audio",
+  SDXL_URL: "docker compose --profile sdxl up sdxl",
 };
 
 /** Rail sections. "system" sits apart at the bottom -- it's where you go to
@@ -79,7 +79,7 @@ export const TABS: TabDef[] = [
     group: "create",
     icon: "sparkle",
     capability: "image_generation",
-    startCommand: SERVICE_START_COMMANDS.IMAGE_GENERATION_URL,
+    startCommand: SERVICE_START_COMMANDS.SDXL_URL,
   },
   {
     to: "/ui/music",
@@ -95,7 +95,7 @@ export const TABS: TabDef[] = [
     group: "create",
     icon: "waveform",
     capability: "sound_effect_generation",
-    startCommand: SERVICE_START_COMMANDS.SOUND_EFFECTS_URL,
+    startCommand: SERVICE_START_COMMANDS.STABLE_AUDIO_URL,
   },
   { to: "/ui/assemble", label: "Timeline", group: "assemble", icon: "layers", always: true },
   { to: "/ui/library", label: "Library", group: "assemble", icon: "grid", always: true },

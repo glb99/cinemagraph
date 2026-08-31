@@ -115,7 +115,7 @@ async def render_photo(
     its stored file is used directly, no upload/copy needed). Supply at most
     one of `mask` (a hand-painted mask file, same convention as the CLI's
     --mask) or `mask_prompt` (e.g. "clouds", "sun" -- segments the photo via
-    the machine-learning service first and renders with that mask; the job
+    the clipseg service first and renders with that mask; the job
     errors with a 503-style message if that service isn't
     configured/reachable, rather than silently rendering unmasked).
     `unmasked_effects` opts specific requested effects out of the mask
