@@ -40,7 +40,9 @@ services:
   # /mask/semantic -> 503) whenever CLIPSEG_URL is unset. CPU-capable
   # per its Dockerfile, faster with a GPU. `docker compose --profile clipseg up`.
   clipseg:
-    build: ./clipseg
+    build:
+      context: .
+      dockerfile: clipseg/Dockerfile
     profiles: ["clipseg"]
     # Required, not optional hardening: the busy watchdog recovers a wedged
     # model by killing its own process (see BUSY_TIMEOUT below), and without a
@@ -187,7 +189,9 @@ services:
   # from a local .env file (gitignored, never committed), which Compose
   # loads automatically -- never put the token directly in this file.
   stable-audio:
-    build: ./stable-audio
+    build:
+      context: .
+      dockerfile: stable-audio/Dockerfile
     profiles: ["stable-audio"]
     # See clipseg above: pairs with BUSY_TIMEOUT, not optional.
     restart: unless-stopped
@@ -247,7 +251,9 @@ services:
   # another service actually needs the card. Fixing those two mounts is
   # the prerequisite for dropping this back to 300.
   sdxl:
-    build: ./sdxl
+    build:
+      context: .
+      dockerfile: sdxl/Dockerfile
     profiles: ["sdxl"]
     # See clipseg above: pairs with BUSY_TIMEOUT, not optional.
     restart: unless-stopped

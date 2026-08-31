@@ -1187,6 +1187,156 @@ export type assembleAssemblePostResponses = {
 
 export type assembleAssemblePostResponse = assembleAssemblePostResponses[keyof assembleAssemblePostResponses];
 
+export type listSatellitesSatellitesGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/satellites';
+};
+
+export type listSatellitesSatellitesGetResponses = {
+    /**
+     * Response List Satellites Satellites Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type listSatellitesSatellitesGetResponse = listSatellitesSatellitesGetResponses[keyof listSatellitesSatellitesGetResponses];
+
+export type diagnoseSatellitesNameDiagnoseGetData = {
+    body?: never;
+    path: {
+        /**
+         * Name
+         */
+        name: string;
+    };
+    query?: never;
+    url: '/satellites/{name}/diagnose';
+};
+
+export type diagnoseSatellitesNameDiagnoseGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type diagnoseSatellitesNameDiagnoseGetError = diagnoseSatellitesNameDiagnoseGetErrors[keyof diagnoseSatellitesNameDiagnoseGetErrors];
+
+export type diagnoseSatellitesNameDiagnoseGetResponses = {
+    /**
+     * Response Diagnose Satellites  Name  Diagnose Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type diagnoseSatellitesNameDiagnoseGetResponse = diagnoseSatellitesNameDiagnoseGetResponses[keyof diagnoseSatellitesNameDiagnoseGetResponses];
+
+export type statusSatellitesNameStatusGetData = {
+    body?: never;
+    path: {
+        /**
+         * Name
+         */
+        name: string;
+    };
+    query?: never;
+    url: '/satellites/{name}/status';
+};
+
+export type statusSatellitesNameStatusGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type statusSatellitesNameStatusGetError = statusSatellitesNameStatusGetErrors[keyof statusSatellitesNameStatusGetErrors];
+
+export type statusSatellitesNameStatusGetResponses = {
+    /**
+     * Response Status Satellites  Name  Status Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type statusSatellitesNameStatusGetResponse = statusSatellitesNameStatusGetResponses[keyof statusSatellitesNameStatusGetResponses];
+
+export type cleanupSatellitesNameCleanupPostData = {
+    body?: never;
+    path: {
+        /**
+         * Name
+         */
+        name: string;
+    };
+    query?: never;
+    url: '/satellites/{name}/cleanup';
+};
+
+export type cleanupSatellitesNameCleanupPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type cleanupSatellitesNameCleanupPostError = cleanupSatellitesNameCleanupPostErrors[keyof cleanupSatellitesNameCleanupPostErrors];
+
+export type cleanupSatellitesNameCleanupPostResponses = {
+    /**
+     * Response Cleanup Satellites  Name  Cleanup Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type cleanupSatellitesNameCleanupPostResponse = cleanupSatellitesNameCleanupPostResponses[keyof cleanupSatellitesNameCleanupPostResponses];
+
+export type initializeSatellitesNameInitializePostData = {
+    body?: never;
+    path: {
+        /**
+         * Name
+         */
+        name: string;
+    };
+    query?: never;
+    url: '/satellites/{name}/initialize';
+};
+
+export type initializeSatellitesNameInitializePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type initializeSatellitesNameInitializePostError = initializeSatellitesNameInitializePostErrors[keyof initializeSatellitesNameInitializePostErrors];
+
+export type initializeSatellitesNameInitializePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
 export type storeGeminiKeySetupGeminiKeyPostData = {
     body: GeminiKeyRequest;
     path?: never;

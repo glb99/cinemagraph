@@ -15,7 +15,14 @@ dependencies = [
     "einops>=0.7.0",
     "fastapi>=0.110.0,<1",
     "uvicorn[standard]>=0.29.0,<1",
+    # Shared model-lifecycle toolkit -- see satellite-runtime's own docstring
+    # for why this is a deliberate, scoped exception to docs/DESIGN.md sec
+    # 3.3's "isolated services never share code" rule.
+    "satellite-runtime",
 ]
+
+[tool.uv.sources]
+satellite-runtime = { path = "../satellite-runtime" }
 
 [dependency-groups]
 dev = ["pytest>=8.0.0", "httpx>=0.27.0,<1"]

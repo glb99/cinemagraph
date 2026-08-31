@@ -111,7 +111,9 @@ from .generation_registry import (
     register_music_generator,
     register_sound_effect_generator,
 )
-from .routers import generation, jobs, library, render, setup
+from .routers import generation, jobs, library, render, satellites, setup
+from .satellite_adapters import AcestepLifecycleAdapter, RuntimeSatelliteAdapter
+from .satellite_registry import register_satellite
 from .schemas import CapabilitiesResponse, ServiceStatus
 
 app = FastAPI(title="cinemagraph API")
@@ -121,6 +123,7 @@ app.include_router(jobs.router)
 app.include_router(library.library_router)
 app.include_router(library.projects_router)
 app.include_router(generation.router)
+app.include_router(satellites.router)
 app.include_router(setup.router)
 
 # Populates generation_registry for real (sec 3.6) -- "sdxl"/"acestep" always
@@ -146,6 +149,17 @@ if _settings.gemini_api_key:
     register_image_generator("gemini", GeminiAdapter(_settings))
     register_music_generator("lyria3", Lyria3Adapter(_settings))
 register_sound_effect_generator("stable-audio", StableAudioAdapter(_settings))
+
+# Populates satellite_registry (sec 5.11) -- clipseg/stable-audio/sdxl all
+# run satellite-runtime and get the real adapter; acestep doesn't (upstream's
+# own image) and is registered with the degrading one so
+# GET /satellites still lists it, just with supports_lifecycle: false.
+register_satellite("clipseg", RuntimeSatelliteAdapter(_settings.semantic_mask_service))
+register_satellite(
+    "stable-audio", RuntimeSatelliteAdapter(_settings.sound_effect_service)
+)
+register_satellite("sdxl", RuntimeSatelliteAdapter(_settings.image_generation_service))
+register_satellite("acestep", AcestepLifecycleAdapter())
 
 
 _FRONTEND_NOT_BUILT_HTML = """<!doctype html>

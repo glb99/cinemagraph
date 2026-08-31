@@ -2,7 +2,7 @@
 
 import { type Client, formDataBodySerializer, type Options as Options2, type TDataShape, urlSearchParamsBodySerializer } from './client';
 import { client } from './client.gen';
-import type { assembleAssemblePostData, assembleAssemblePostErrors, assembleAssemblePostResponses, capabilitiesCapabilitiesGetData, capabilitiesCapabilitiesGetResponses, deleteProjectProjectsNameDeleteData, deleteProjectProjectsNameDeleteErrors, deleteProjectProjectsNameDeleteResponses, generateImageGenerateImagePostData, generateImageGenerateImagePostErrors, generateImageGenerateImagePostResponses, generateMusicGenerateMusicPostData, generateMusicGenerateMusicPostErrors, generateMusicGenerateMusicPostResponses, generateSoundEffectGenerateSoundEffectPostData, generateSoundEffectGenerateSoundEffectPostErrors, generateSoundEffectGenerateSoundEffectPostResponses, healthHealthGetData, healthHealthGetResponses, jobFileJobsJobIdFileGetData, jobFileJobsJobIdFileGetErrors, jobFileJobsJobIdFileGetResponses, jobStatusJobsJobIdGetData, jobStatusJobsJobIdGetErrors, jobStatusJobsJobIdGetResponses, libraryAddLibraryPostData, libraryAddLibraryPostErrors, libraryAddLibraryPostResponses, libraryFileLibraryAssetIdFileGetData, libraryFileLibraryAssetIdFileGetErrors, libraryFileLibraryAssetIdFileGetResponses, libraryGetLibraryAssetIdGetData, libraryGetLibraryAssetIdGetErrors, libraryGetLibraryAssetIdGetResponses, libraryListLibraryGetData, libraryListLibraryGetErrors, libraryListLibraryGetResponses, libraryRemoveLibraryAssetIdDeleteData, libraryRemoveLibraryAssetIdDeleteErrors, libraryRemoveLibraryAssetIdDeleteResponses, listEffectsEffectsGetData, listEffectsEffectsGetResponses, listProjectsProjectsGetData, listProjectsProjectsGetResponses, maskPreviewMaskPreviewPostData, maskPreviewMaskPreviewPostErrors, maskPreviewMaskPreviewPostResponses, renameProjectProjectsRenamePostData, renameProjectProjectsRenamePostErrors, renameProjectProjectsRenamePostResponses, renderPhotoRenderPhotoPostData, renderPhotoRenderPhotoPostErrors, renderPhotoRenderPhotoPostResponses, renderVideoRenderVideoPostData, renderVideoRenderVideoPostErrors, renderVideoRenderVideoPostResponses, saveJobJobsJobIdSavePostData, saveJobJobsJobIdSavePostErrors, saveJobJobsJobIdSavePostResponses, semanticMaskMaskSemanticPostData, semanticMaskMaskSemanticPostErrors, semanticMaskMaskSemanticPostResponses, setAssetProjectLibraryAssetIdProjectPostData, setAssetProjectLibraryAssetIdProjectPostErrors, setAssetProjectLibraryAssetIdProjectPostResponses, storeGeminiKeySetupGeminiKeyPostData, storeGeminiKeySetupGeminiKeyPostErrors, storeGeminiKeySetupGeminiKeyPostResponses } from './types.gen';
+import type { assembleAssemblePostData, assembleAssemblePostErrors, assembleAssemblePostResponses, capabilitiesCapabilitiesGetData, capabilitiesCapabilitiesGetResponses, cleanupSatellitesNameCleanupPostData, cleanupSatellitesNameCleanupPostErrors, cleanupSatellitesNameCleanupPostResponses, deleteProjectProjectsNameDeleteData, deleteProjectProjectsNameDeleteErrors, deleteProjectProjectsNameDeleteResponses, diagnoseSatellitesNameDiagnoseGetData, diagnoseSatellitesNameDiagnoseGetErrors, diagnoseSatellitesNameDiagnoseGetResponses, generateImageGenerateImagePostData, generateImageGenerateImagePostErrors, generateImageGenerateImagePostResponses, generateMusicGenerateMusicPostData, generateMusicGenerateMusicPostErrors, generateMusicGenerateMusicPostResponses, generateSoundEffectGenerateSoundEffectPostData, generateSoundEffectGenerateSoundEffectPostErrors, generateSoundEffectGenerateSoundEffectPostResponses, healthHealthGetData, healthHealthGetResponses, initializeSatellitesNameInitializePostData, initializeSatellitesNameInitializePostErrors, initializeSatellitesNameInitializePostResponses, jobFileJobsJobIdFileGetData, jobFileJobsJobIdFileGetErrors, jobFileJobsJobIdFileGetResponses, jobStatusJobsJobIdGetData, jobStatusJobsJobIdGetErrors, jobStatusJobsJobIdGetResponses, libraryAddLibraryPostData, libraryAddLibraryPostErrors, libraryAddLibraryPostResponses, libraryFileLibraryAssetIdFileGetData, libraryFileLibraryAssetIdFileGetErrors, libraryFileLibraryAssetIdFileGetResponses, libraryGetLibraryAssetIdGetData, libraryGetLibraryAssetIdGetErrors, libraryGetLibraryAssetIdGetResponses, libraryListLibraryGetData, libraryListLibraryGetErrors, libraryListLibraryGetResponses, libraryRemoveLibraryAssetIdDeleteData, libraryRemoveLibraryAssetIdDeleteErrors, libraryRemoveLibraryAssetIdDeleteResponses, listEffectsEffectsGetData, listEffectsEffectsGetResponses, listProjectsProjectsGetData, listProjectsProjectsGetResponses, listSatellitesSatellitesGetData, listSatellitesSatellitesGetResponses, maskPreviewMaskPreviewPostData, maskPreviewMaskPreviewPostErrors, maskPreviewMaskPreviewPostResponses, renameProjectProjectsRenamePostData, renameProjectProjectsRenamePostErrors, renameProjectProjectsRenamePostResponses, renderPhotoRenderPhotoPostData, renderPhotoRenderPhotoPostErrors, renderPhotoRenderPhotoPostResponses, renderVideoRenderVideoPostData, renderVideoRenderVideoPostErrors, renderVideoRenderVideoPostResponses, saveJobJobsJobIdSavePostData, saveJobJobsJobIdSavePostErrors, saveJobJobsJobIdSavePostResponses, semanticMaskMaskSemanticPostData, semanticMaskMaskSemanticPostErrors, semanticMaskMaskSemanticPostResponses, setAssetProjectLibraryAssetIdProjectPostData, setAssetProjectLibraryAssetIdProjectPostErrors, setAssetProjectLibraryAssetIdProjectPostResponses, statusSatellitesNameStatusGetData, statusSatellitesNameStatusGetErrors, statusSatellitesNameStatusGetResponses, storeGeminiKeySetupGeminiKeyPostData, storeGeminiKeySetupGeminiKeyPostErrors, storeGeminiKeySetupGeminiKeyPostResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -407,6 +407,63 @@ export class GenerationService {
                 'Content-Type': 'application/x-www-form-urlencoded',
                 ...options.headers
             }
+        });
+    }
+}
+
+export class SatellitesService {
+    /**
+     * List Satellites
+     */
+    public static listSatellitesSatellitesGet<ThrowOnError extends boolean = true>(options?: Options<listSatellitesSatellitesGetData, ThrowOnError>) {
+        return (options?.client ?? client).get<listSatellitesSatellitesGetResponses, unknown, ThrowOnError>({
+            responseType: 'json',
+            url: '/satellites',
+            ...options
+        });
+    }
+    
+    /**
+     * Diagnose
+     */
+    public static diagnoseSatellitesNameDiagnoseGet<ThrowOnError extends boolean = true>(options: Options<diagnoseSatellitesNameDiagnoseGetData, ThrowOnError>) {
+        return (options.client ?? client).get<diagnoseSatellitesNameDiagnoseGetResponses, diagnoseSatellitesNameDiagnoseGetErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/satellites/{name}/diagnose',
+            ...options
+        });
+    }
+    
+    /**
+     * Status
+     */
+    public static statusSatellitesNameStatusGet<ThrowOnError extends boolean = true>(options: Options<statusSatellitesNameStatusGetData, ThrowOnError>) {
+        return (options.client ?? client).get<statusSatellitesNameStatusGetResponses, statusSatellitesNameStatusGetErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/satellites/{name}/status',
+            ...options
+        });
+    }
+    
+    /**
+     * Cleanup
+     */
+    public static cleanupSatellitesNameCleanupPost<ThrowOnError extends boolean = true>(options: Options<cleanupSatellitesNameCleanupPostData, ThrowOnError>) {
+        return (options.client ?? client).post<cleanupSatellitesNameCleanupPostResponses, cleanupSatellitesNameCleanupPostErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/satellites/{name}/cleanup',
+            ...options
+        });
+    }
+    
+    /**
+     * Initialize
+     */
+    public static initializeSatellitesNameInitializePost<ThrowOnError extends boolean = true>(options: Options<initializeSatellitesNameInitializePostData, ThrowOnError>) {
+        return (options.client ?? client).post<initializeSatellitesNameInitializePostResponses, initializeSatellitesNameInitializePostErrors, ThrowOnError>({
+            responseType: 'json',
+            url: '/satellites/{name}/initialize',
+            ...options
         });
     }
 }

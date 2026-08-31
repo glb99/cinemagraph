@@ -1044,6 +1044,33 @@ change) with `ACESTEP_URL`/`STABLE_AUDIO_URL` configured but neither container s
 both tabs appeared (previously invisible), each showing its hint banner with the correct
 start command.
 
+### 5.11 Explicit per-satellite lifecycle control from `core` — NOT STARTED
+
+`clipseg`/`stable-audio`/`sdxl` all now build on `satellite-runtime` (§7's decision log,
+2026-08-31 entries), which gives each one its own `/diagnose`/`/initialize`/`/status`/
+`/cleanup` surface. `core` doesn't use any of it yet -- `_external_service.py` still only
+calls each satellite's `/health` and its own domain route (`/segment`, `/generate`).
+
+Planned, not yet built:
+
+- A `SatellitePort` (same shape as `generation_ports.py`'s `MusicGenerator`/
+  `ImageGenerator`) with one adapter per satellite, registered in a
+  `server/satellite_registry.py`, proxying the toolkit's four routes -- `AcestepAdapter`
+  degrades `initialize`/`cleanup`/`diagnose` to "not supported" (it doesn't run the
+  toolkit) the same way `Lyria3Adapter.remix()` already degrades behind `supports_remix`.
+- A `server/routers/satellites.py` exposing `GET /satellites`, `GET /satellites/{name}/diagnose`,
+  `POST /satellites/{name}/initialize` (relaying the SSE stream), `POST /satellites/{name}/cleanup`.
+- **Admission control**, finally: before initializing a GPU-class satellite, evict whichever
+  other one currently holds the card (call its `/cleanup`) as a visible step in the same
+  progress stream the UI is already watching -- this is what would let `just gpu-image`/
+  `gpu-audio`'s manual container-stop dance retire in favor of a live, user-triggered swap,
+  and is the "admission control" item `docs/experiments/2026-08-21-model-lifecycle-prior-art.md`
+  explicitly left undone pending exactly this kind of revisit.
+- A per-satellite "Initial configuration" panel in the web UI (diagnosis → Initialize with a
+  progress bar → ready, plus a persistent Cleanup action), replacing today's plain
+  configured-hint banner (§5.10) for the three satellites that support it; `acestep`'s tab
+  keeps the plain banner.
+
 ## 6. Laboratory tooling — what earns its place and what doesn't
 
 Researched against solo-experimental reality, not team-production cargo culting.
@@ -1153,6 +1180,8 @@ Decisions already made, with reasoning — so they aren't accidentally relitigat
 | Feature tabs are never hidden; availability is a status dot (2026-08-23) | hiding a tab had been doing double duty as the *explanation* for why a feature was unavailable, so the app's shape changed with whatever containers happened to be running and a feature you'd never enabled was indistinguishable from one that didn't exist. Making them all visible required `ConfigHint` to grow a second case in the same change (not-configured, as distinct from configured-but-down) -- otherwise a newly-visible tab renders a working-looking form that silently can't submit, which is a worse failure than the vanishing tab it replaced. See `docs/experiments/2026-08-23-ui-redesign.md` |
 | Deployment facts (VRAM, pricing, what a satellite is *for*) live in the frontend's `lib/engines.ts`, not on `ServiceStatus` (2026-08-23) | they're properties of a deployment, not things the running API observes about itself -- an API that reported its own pricing would be repeating a constant back to the caller. The dividing line: if the API can *observe* it, ask the API. Which engines can remix is therefore read live from `music_remix_models` rather than duplicated as a static flag, so registering a third music adapter needs no frontend change at all |
 | Job state lifted out of the submitting component into a `JobsProvider` above the router (2026-08-23) | not a refactor for tidiness -- a data-loss fix. `useJobRunner` kept the poll in the component that submitted, so navigating away unmounted it, cancelled the loop and dropped the job id, while the render carried on server-side with its file still downloadable and no route back to it. The hook's public shape was kept identical, so six route files and `JobResult` needed no edits. Deliberately in memory only, never localStorage: `server/jobs.py` is an in-process dict a restart clears, so persisted ids would resurrect confident-looking rows pointing at 404s -- both sides forget together. Guarded by a Playwright spec verified to fail against the previous implementation |
+| Satellites renamed from task-category to model names (`machine-learning`/`sound-effects`/`image-generation` → `clipseg`/`stable-audio`/`sdxl`, one compose profile per satellite instead of shared `ml`/`audio`/`image` groupings) (2026-08-31) | the category names hid which model each container actually wraps, and grouping `stable-audio` and `acestep` under one shared `audio` profile made them harder to start/stop independently than they needed to be once each satellite got its own profile anyway. `acestep`'s own name/env var (`ACESTEP_URL`) were already model-based and left unchanged; HTTP capability routes (`/mask/semantic`, `/generate/image`, etc.) were **not** renamed -- they name capabilities, not satellites, and `/generate/image` already spans two backends (`sdxl` and `gemini`) |
+| `satellite-runtime/`: a shared, model-agnostic FastAPI lifecycle toolkit (`ModelSpec` + `SatelliteRuntime` providing `/health`, `/diagnose`, `/initialize` with SSE progress, `/status`, `/cleanup`, and the idle-TTL/busy-watchdog supervisor) that `clipseg`/`stable-audio`/`sdxl` now all depend on (2026-08-31) | a **deliberate, scoped exception** to the "isolated services never share code with each other" entry above -- that rule exists to stop one model's *domain* assumptions leaking into another's, not to force three near-identical copies of generic infrastructure that carries zero model-specific knowledge (no `diffusers`/`transformers`/`stable-audio-tools` import anywhere in the package). The triplication this replaces was real and already causing real bugs: the busy-watchdog fix in `docs/experiments/2026-08-21-model-lifecycle-prior-art.md` had to be applied three times by hand. Each satellite keeps its own `pyproject.toml`/`Dockerfile`/deploy cadence -- this is a shared *library* (installed as a local path dependency, versioned like any other), not a shared *service* or a merged deployment. `acestep` (upstream's own image) can't depend on it and keeps its own eager-load startup behavior unchanged. Known, disclosed scope reduction: `/initialize`'s progress stream reports whatever phase/step/total each satellite's own `load()` callback chooses to report, not true byte-level Hugging Face download progress -- wiring into `huggingface_hub`'s own tqdm hooks for real byte counts is a follow-up, not done here |
 
 1. *Would this make sense if the API didn't exist?* No → `src/server/`. Yes → continue.
 2. *Does the core need it to animate an image/video?* No → sibling directory (under `src/` if it's

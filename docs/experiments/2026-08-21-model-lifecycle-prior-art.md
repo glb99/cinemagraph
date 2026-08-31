@@ -144,6 +144,14 @@ Deliberately **not** done:
    but container-level isolation already provides the kill boundary; `os._exit` + a restart
    policy buys the same recovery semantics for ~30 lines per service instead of a rewrite.
 
+**Update, 2026-08-31:** item 4 was picked back up, on the terms this verdict already named --
+"the natural place for it" (core), triggered by wanting to run all satellite containers
+concurrently and swap which *model* is loaded from the UI rather than via `just gpu-image`/
+`gpu-audio`'s manual container-stop dance. See `docs/DESIGN.md` §5.11 for the plan (not yet
+built) and the same section's decision-log entries for `satellite-runtime/`, the shared
+toolkit that made items 1-3 above finally a single implementation instead of three -- a
+change to the "written out separately on purpose" note directly below.
+
 ### Threshold choice, and what's still unmeasured
 
 `BUSY_TIMEOUT=1200` is set well above the known worst case rather than tuned to a measured one.

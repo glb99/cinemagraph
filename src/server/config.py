@@ -108,9 +108,7 @@ class Settings(BaseSettings):
 
     @property
     def semantic_mask_service(self) -> OptionalService:
-        return OptionalService(
-            self.clipseg_url, "Semantic masking", "CLIPSEG_URL"
-        )
+        return OptionalService(self.clipseg_url, "Semantic masking", "CLIPSEG_URL")
 
     @property
     def music_service(self) -> OptionalService:
@@ -124,9 +122,7 @@ class Settings(BaseSettings):
 
     @property
     def image_generation_service(self) -> OptionalService:
-        return OptionalService(
-            self.sdxl_url, "Image generation", "SDXL_URL"
-        )
+        return OptionalService(self.sdxl_url, "Image generation", "SDXL_URL")
 
 
 @lru_cache

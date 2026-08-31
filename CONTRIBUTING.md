@@ -49,12 +49,14 @@ tiers (`docs/DESIGN.md` §3.2): a core dependency, an optional extra in the same
 sibling module, or a fully isolated service with its own pyproject, lockfile, and container. Torch-
 class dependencies are always the last one.
 
-**2. The isolated services never share code with each other.** `clipseg/`,
-`stable-audio/`, and `sdxl/` each duplicate their model-lifecycle logic on purpose
-(`docs/DESIGN.md` §3.3). It looks like copy-paste because it is. Sharing it would reintroduce
-exactly the coupling that isolating them prevents, and the shared surface is a few dozen lines. The
-one exception is `src/server/_external_service.py`, which is safe precisely because it's *client*
-code living in the single codebase that calls all of them.
+**2. The isolated services never share *domain* code with each other.** `clipseg/`,
+`stable-audio/`, and `sdxl/` never import each other or know what the others' models are
+(`docs/DESIGN.md`'s decision log, §7) — that's the coupling isolation exists to prevent. Two narrow exceptions:
+`src/server/_external_service.py`, safe because it's *client* code living in the single codebase
+that calls all of them; and `satellite-runtime/`, a small model-agnostic library all three depend
+on for the generic lifecycle mechanics (idle-TTL unload, busy watchdog, `/diagnose`/`/initialize`/
+`/status`/`/cleanup`) — safe because it carries zero model-specific knowledge. The moment code in
+`satellite-runtime/` would need to know what SDXL or CLIPSeg *is*, it no longer belongs there.
 
 **3. Optional features degrade, never fail.** Every optional service is checked at request time,
 never at startup. Missing or unreachable means a clean 503 from its route and `false` from
@@ -72,6 +74,9 @@ must be possible to run the whole application with it absent and notice nothing 
   not submodules of the core.
 - `clipseg/`, `stable-audio/`, `sdxl/` — isolated services. Each has its own
   README describing its contract.
+- `satellite-runtime/` — the shared model-lifecycle toolkit the three services above depend on.
+  Model-agnostic by design; see its own module docstring before adding anything that would need to
+  know what a specific model is.
 - `frontend/src/client/` — **generated, never hand-edited.** A pre-commit hook regenerates it from
   the live OpenAPI schema whenever `src/server/` changes.
 
