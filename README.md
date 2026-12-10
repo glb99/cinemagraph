@@ -231,6 +231,21 @@ uv run python scripts/verify_music_deploy.py
 Currently covers music generation only. See `docs/DESIGN.md` sec 3.7/5.9 for why these
 exist, why there's no dedicated test container, and why they aren't part of CI.
 
+## Long dark-ambient tracks
+
+`scripts/long_ambient.py` generates a drone/rain/radar-ping piece of any length (an hour is the
+intended case) from short ACE-Step and Stable Audio takes. It goes through the API, stretches each
+take 4x so that drums and melodies dissolve into texture, retunes everything to one root note, and
+layers it over a synthesised sub and seamless ambience beds. An hour needs 6-7 music takes:
+
+```bash
+uv run python scripts/long_ambient.py out.mp3 --minutes 60
+uv run python scripts/long_ambient.py out.mp3 --minutes 60 --mix-only --rain-db -14   # remix, no GPU
+```
+
+It starts the containers it needs and stops the ones it started. Generated files stay in
+`data/ambient/<output name>/`, so an interrupted run resumes; `--help` lists prompts and levels.
+
 ## API and web UI
 
 A minimal local HTTP API (FastAPI) wraps the same rendering code, for a UI or scripted use without
