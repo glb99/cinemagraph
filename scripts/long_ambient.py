@@ -7,7 +7,7 @@ docs/experiments/2026-12-10-long-ambient-script.md). So this doesn't look for
 clean takes; it dissolves the rhythm out of ordinary ones:
 
     slices of each take, stretched 4x with their phases scrambled, so hits
-    smear into texture, then retuned to one shared root and crossfaded
+    smear into texture, then tuned to one shared root and crossfaded
     + a synthesised sub on that root      -- stretching leaves real bass shaky
     + two alternating rain takes, a hum   -- seamless beds
     + an occasional accent (a radar ping)
@@ -245,7 +245,7 @@ def plan_shifts(segments: list[Segment]) -> list[float]:
 
 
 def music_seconds(segments: list[Segment]) -> float:
-    """Length once retuned (resampling makes a segment shorter when it goes
+    """Length once tuned (resampling makes a segment shorter when it goes
     up, longer when it goes down) and crossfaded."""
     if not segments:
         return 0.0
@@ -296,7 +296,7 @@ def crossfade(paths: list[Path], output: Path, seconds: float) -> None:
 
 
 def build_block(segment: Segment, shift: float, output: Path) -> None:
-    # Retuned like tape, by playing faster or slower, rather than with a
+    # Tuned like tape, by playing faster or slower, rather than with a
     # pitch-shifter: a drone has no tempo to protect, and this adds no artifacts.
     varispeed = f"asetrate={round(48000 * 2 ** (shift / 12))},aresample=48000"
     crossover = f"highpass=f={SUB_CROSSOVER_HZ},highpass=f={SUB_CROSSOVER_HZ}"
